@@ -1,0 +1,43 @@
+# 999 demo - Traccar tracking server.
+#
+#   local test : BIND_ADDR=127.0.0.1   (default, see .env.example)
+#   it_vm      : BIND_ADDR=10.10.185.1 (house rule: never 0.0.0.0)
+#
+#   docker compose up -d
+#
+# Explicit project name: it_vm already runs several compose stacks (plane-*,
+# bss-*, platform-*). This keeps our network and volumes unmistakably ours and
+# independent of the directory name.
+name: traccar999
+
+services:
+  traccar:
+    image: traccar/traccar:6.5
+    container_name: traccar
+    restart: unless-stopped
+    ports:
+      # web UI + REST API
+      - "${BIND_ADDR:-127.0.0.1}:${TRACCAR_WEB_PORT:-7093}:8082"
+      # OsmAnd position ingest (the feeder talks to this)
+      - "${BIND_ADDR:-127.0.0.1}:${TRACCAR_INGEST_PORT:-7094}:5055"
+    volumes:
+      - ./config/traccar.xml:/opt/traccar/conf/traccar.xml:ro
+      # Our theme for the stock Traccar UI. index.html already links
+      # /styles.css - this replaces that file, so the compiled React bundle is
+      # left untouched. Remove this line to get the stock look back.
+      - ./config/traccar-ui.css:/opt/traccar/web/styles.css:ro
+      # Defaults are named volumes (portable). On it_vm set
+      # TRACCAR_DATA_DIR=/opt/traccar/data and TRACCAR_LOGS_DIR=/opt/traccar/logs
+      # in .env to get plain host directories instead.
+      - ${TRACCAR_DATA_DIR:-traccar-data}:/opt/traccar/data
+      - ${TRACCAR_LOGS_DIR:-traccar-logs}:/opt/traccar/logs
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8082/api/server >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+volumes:
+  traccar-data:
+  traccar-logs:

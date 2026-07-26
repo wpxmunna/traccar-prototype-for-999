@@ -1,0 +1,217 @@
+/* ===========================================================================
+   999 demo - custom theme for the stock Traccar web UI.
+
+   Mounted over /opt/traccar/web/styles.css, which index.html already links.
+   That is Traccar's own customisation hook, so nothing in the compiled React
+   bundle is patched.
+
+   TWO THINGS TO KNOW BEFORE EDITING
+   1. This file is linked BEFORE the app's bundle CSS and before MUI's runtime
+      emotion styles, so overrides need !important to win.
+   2. The device list is virtualised (react-window): every row is absolutely
+      positioned at a fixed 72px computed in JavaScript. NEVER set a height,
+      margin or border that changes a row's box - the list would misalign.
+      Padding and colour inside the row are safe.
+
+   Only stable MUI class names are targeted (.MuiListItemButton-root,
+   .MuiAvatar-root, ...). The build-specific hashed names (muiltr-*, jss*) are
+   deliberately avoided - they change on every Traccar release.
+   =========================================================================== */
+
+/* ---- the original Traccar rules; these are layout-critical, keep them ---- */
+html, body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  padding: 0;
+}
+
+.root {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* ---- design tokens ------------------------------------------------------- */
+:root {
+  --n-ink:      #16202c;   /* primary text  */
+  --n-muted:    #5b6b7d;   /* secondary text */
+  --n-line:     #e3e8ee;   /* hairlines     */
+  --n-accent:   #1b64da;   /* actions       */
+  --n-surface:  #ffffff;
+  --n-hover:    #f2f6fb;
+  --n-selected: #e8f0fe;
+  --n-radius:   12px;
+  --n-shadow:   0 6px 24px rgba(16, 32, 56, .14), 0 1px 3px rgba(16, 32, 56, .08);
+}
+
+body, .MuiTypography-root, .MuiInputBase-input, .MuiButton-root {
+  font-family: "Segoe UI", Inter, system-ui, -apple-system, "Helvetica Neue",
+               Arial, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---- floating panels ----------------------------------------------------- */
+.MuiPaper-elevation3,
+.MuiPaper-elevation1 {
+  border-radius: var(--n-radius) !important;
+  box-shadow: var(--n-shadow) !important;
+  border: 1px solid var(--n-line) !important;
+}
+
+/* Toolbar above the device list - give it room and a clean base line. */
+.MuiToolbar-root {
+  gap: 6px !important;
+  border-bottom: 1px solid var(--n-line) !important;
+  background: var(--n-surface) !important;
+}
+
+/* ---- search field -------------------------------------------------------- */
+.MuiOutlinedInput-root {
+  border-radius: 9px !important;
+  background: #f5f7fa !important;
+  transition: background .15s, box-shadow .15s !important;
+}
+.MuiOutlinedInput-root:hover { background: #eef2f7 !important; }
+.MuiOutlinedInput-root.Mui-focused {
+  background: var(--n-surface) !important;
+  box-shadow: 0 0 0 3px rgba(27, 100, 218, .18) !important;
+}
+.MuiOutlinedInput-notchedOutline { border-color: transparent !important; }
+.Mui-focused .MuiOutlinedInput-notchedOutline {
+  border-color: var(--n-accent) !important;
+  border-width: 1px !important;
+}
+.MuiInputBase-input { font-size: 14px !important; }
+
+/* ---- device rows ---------------------------------------------------------
+   Row height is fixed at 72px by the virtualiser - only paint inside it.     */
+.MuiListItemButton-root {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-left: 14px !important;
+  padding-right: 12px !important;
+  border-bottom: 1px solid var(--n-line) !important;
+  box-sizing: border-box !important;
+  transition: background .12s ease !important;
+}
+.MuiListItemButton-root:hover { background: var(--n-hover) !important; }
+.MuiListItemButton-root.Mui-selected,
+.MuiListItemButton-root[aria-selected="true"] {
+  background: var(--n-selected) !important;
+  box-shadow: inset 3px 0 0 var(--n-accent) !important;
+}
+
+/* Avatar.
+   CAREFUL: Traccar renders the category glyph as an <img> carrying
+   `filter: brightness(0) invert(1)` - i.e. the glyph is forced to WHITE
+   because the stock avatar is a mid-grey disc. So the avatar background MUST
+   stay dark enough for a white glyph to read. Setting it to white makes the
+   icons silently vanish (white on white). Deepen the disc instead of
+   lightening it, and never restyle the <img>. */
+.MuiListItemAvatar-root { min-width: 50px !important; }
+.MuiAvatar-root.MuiAvatar-colorDefault {
+  background-color: #46586e !important;
+  background-image: linear-gradient(160deg, #55697f 0%, #3a4a5e 100%) !important;
+  box-shadow: 0 1px 3px rgba(16, 32, 56, .22) !important;
+  width: 38px !important;
+  height: 38px !important;
+}
+
+/* Device name */
+.MuiListItemText-primary {
+  font-size: 14.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: -.1px !important;
+  color: var(--n-ink) !important;
+  line-height: 1.3 !important;
+}
+
+/* Status line. Traccar colours the inner <span> itself (green online, red
+   stale, amber unknown) through a build-specific class we must not depend on.
+   So: inherit that colour and derive a matching tint from currentColor - the
+   pill stays correct whatever colour Traccar picks, on any Traccar build. */
+.MuiListItemText-secondary { margin-top: 3px !important; }
+.MuiListItemText-secondary > span {
+  display: inline-block !important;
+  padding: 1px 8px !important;
+  border-radius: 999px !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  letter-spacing: .2px !important;
+  text-transform: uppercase !important;
+  background: color-mix(in srgb, currentColor 15%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 28%, transparent) !important;
+}
+/* Browsers without color-mix still get a readable, if untinted, pill. */
+@supports not (background: color-mix(in srgb, red 10%, transparent)) {
+  .MuiListItemText-secondary > span { background: rgba(0, 0, 0, .06) !important; }
+}
+
+/* ---- bottom navigation --------------------------------------------------- */
+.MuiBottomNavigation-root {
+  border-top: 1px solid var(--n-line) !important;
+  background: var(--n-surface) !important;
+  height: 60px !important;
+}
+.MuiBottomNavigationAction-root { min-width: 0 !important; }
+.MuiBottomNavigationAction-label {
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: .2px !important;
+}
+.MuiBottomNavigationAction-root.Mui-selected {
+  color: var(--n-accent) !important;
+}
+.MuiBottomNavigationAction-root.Mui-selected .MuiBottomNavigationAction-label {
+  font-size: 12px !important;
+}
+
+/* ---- map controls -------------------------------------------------------- */
+.maplibregl-ctrl-group,
+.mapboxgl-ctrl-group {
+  border-radius: 10px !important;
+  box-shadow: var(--n-shadow) !important;
+  border: 1px solid var(--n-line) !important;
+  overflow: hidden !important;
+}
+.maplibregl-ctrl-group button,
+.mapboxgl-ctrl-group button { width: 34px !important; height: 34px !important; }
+
+/* Attribution: quieter, it is legally required but not interesting. */
+.maplibregl-ctrl-attrib, .mapboxgl-ctrl-attrib {
+  font-size: 10.5px !important;
+  opacity: .72 !important;
+  border-radius: 6px 0 0 0 !important;
+}
+
+/* ---- scrollbars ---------------------------------------------------------- */
+* { scrollbar-width: thin; scrollbar-color: #c3ccd8 transparent; }
+*::-webkit-scrollbar { width: 9px; height: 9px; }
+*::-webkit-scrollbar-thumb {
+  background: #c3ccd8; border-radius: 999px; border: 2px solid transparent;
+  background-clip: content-box;
+}
+*::-webkit-scrollbar-thumb:hover { background: #a7b3c3; background-clip: content-box; }
+*::-webkit-scrollbar-track { background: transparent; }
+
+/* ---- dialogs / tables (Reports, Settings) -------------------------------- */
+.MuiTableCell-head {
+  font-weight: 700 !important;
+  color: var(--n-ink) !important;
+  background: #f7f9fc !important;
+  border-bottom: 1px solid var(--n-line) !important;
+}
+.MuiTableCell-root { border-bottom: 1px solid var(--n-line) !important; }
+.MuiTableRow-root:hover .MuiTableCell-root { background: var(--n-hover) !important; }
+
+/* ---- login page ---------------------------------------------------------- */
+.MuiButton-contained {
+  border-radius: 9px !important;
+  text-transform: none !important;
+  font-weight: 600 !important;
+  letter-spacing: .1px !important;
+  box-shadow: none !important;
+}

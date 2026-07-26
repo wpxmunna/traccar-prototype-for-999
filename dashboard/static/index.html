@@ -1,0 +1,836 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>999 — Patrol Units</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  :root{
+    --bg:#060910;
+    /* Translucent glass so the map reads THROUGH the panel - that is what makes
+       it feel like it floats in front rather than sitting in a column. */
+    --panel:rgba(12,18,31,.82);
+    --panel-solid:#0c121f;
+    --line:rgba(255,255,255,.09);
+    --ink:#eaf2ff; --muted:#8ea3bd;
+    --online:#22c55e; --offline:#fb3b5c; --unknown:#8ea3bd;
+    --accent:#22d3ee; --accent2:#3b82f6;
+    --glow:0 0 0 1px rgba(34,211,238,.35), 0 0 22px rgba(34,211,238,.28);
+    --shadow:0 24px 60px rgba(0,0,0,.55), 0 2px 10px rgba(0,0,0,.4);
+    --rail:64px;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    background:var(--bg); color:var(--ink); overflow:hidden;
+    font:14px/1.45 "Segoe UI",Inter,system-ui,-apple-system,sans-serif;
+  }
+
+  /* Map fills the window; the panel floats above it. */
+  #map{position:absolute;inset:0;z-index:0}
+
+  #side{
+    position:absolute;z-index:600;left:14px;top:14px;bottom:14px;width:346px;
+    display:flex;flex-direction:column;overflow:hidden;
+    background:var(--panel);
+    -webkit-backdrop-filter:blur(18px) saturate(1.5);
+    backdrop-filter:blur(18px) saturate(1.5);
+    border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);
+    transition:transform .32s cubic-bezier(.4,0,.2,1), opacity .25s ease;
+  }
+  /* Collapsed: slides off to the left and stops catching clicks. */
+  body.collapsed #side{
+    transform:translateX(calc(-100% - 22px));opacity:0;pointer-events:none;
+  }
+
+  header{padding:15px 16px 13px;border-bottom:1px solid var(--line);
+    display:flex;align-items:flex-start;gap:10px;
+    background:linear-gradient(135deg,rgba(34,211,238,.13),rgba(59,130,246,.05) 60%,transparent)}
+  header .grow{flex:1;min-width:0}
+  header h1{margin:0;font-size:15px;letter-spacing:.13em;text-transform:uppercase;
+    font-weight:700;
+    background:linear-gradient(92deg,var(--accent),#8ab4ff 65%,#c7d9ff);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  header .sub{color:var(--muted);font-size:11.5px;margin-top:3px;
+    display:flex;align-items:center;gap:6px}
+  header .sub .live{width:7px;height:7px;border-radius:50%;background:var(--online);
+    box-shadow:0 0 0 3px rgba(34,197,94,.18);animation:beat 1.8s ease-in-out infinite}
+  @keyframes beat{0%,100%{opacity:1}50%{opacity:.35}}
+
+  /* collapse / expand controls */
+  .iconbtn{flex:0 0 auto;width:30px;height:30px;border-radius:9px;cursor:pointer;
+    display:flex;align-items:center;justify-content:center;
+    border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:var(--muted);font-size:15px;line-height:1;padding:0;
+    transition:background .15s,color .15s,border-color .15s}
+  .iconbtn:hover{background:rgba(34,211,238,.14);color:var(--ink);
+    border-color:rgba(34,211,238,.45)}
+  #expand{
+    position:absolute;z-index:600;left:14px;top:14px;width:46px;height:46px;
+    border-radius:14px;font-size:19px;
+    background:var(--panel);
+    -webkit-backdrop-filter:blur(18px) saturate(1.5);
+    backdrop-filter:blur(18px) saturate(1.5);
+    border:1px solid var(--line);box-shadow:var(--shadow);color:var(--ink);
+    display:none;align-items:center;justify-content:center;cursor:pointer;
+    transition:transform .18s,box-shadow .2s}
+  #expand:hover{transform:scale(1.06);box-shadow:var(--glow),var(--shadow)}
+  body.collapsed #expand{display:flex}
+
+  #stats{display:flex;gap:8px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  #stats div{flex:1;padding:9px 8px;text-align:center;border-radius:12px;
+    background:rgba(255,255,255,.045);border:1px solid var(--line)}
+  #stats div.ok{background:linear-gradient(180deg,rgba(34,197,94,.18),rgba(34,197,94,.05));
+    border-color:rgba(34,197,94,.32)}
+  #stats div.bad{background:linear-gradient(180deg,rgba(251,59,92,.18),rgba(251,59,92,.05));
+    border-color:rgba(251,59,92,.32)}
+  #stats b{display:block;font-size:21px;font-weight:700;line-height:1.15;
+    font-variant-numeric:tabular-nums}
+  #stats span{color:var(--muted);font-size:9.5px;text-transform:uppercase;
+    letter-spacing:.1em;font-weight:600}
+  /* ---- search + filters ---- */
+  #searchwrap{padding:12px 14px 10px;position:relative}
+  #search{width:100%;padding:9px 30px 9px 32px;border-radius:11px;
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);
+    font-size:13px;outline:none;transition:box-shadow .18s,border-color .18s,background .18s}
+  #search:focus{border-color:rgba(34,211,238,.6);background:rgba(255,255,255,.08);
+    box-shadow:0 0 0 3px rgba(34,211,238,.16)}
+  #search::placeholder{color:#6d819b}
+  #searchwrap .mag{position:absolute;left:24px;top:calc(50% + 1px);
+    transform:translateY(-50%);color:var(--muted);font-size:13px;pointer-events:none}
+  #clear{position:absolute;right:22px;top:calc(50% + 1px);transform:translateY(-50%);
+    color:var(--muted);cursor:pointer;font-size:15px;line-height:1;display:none;
+    background:none;border:0;padding:2px 4px}
+  #clear:hover{color:var(--ink)}
+  #chips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 12px;
+    border-bottom:1px solid var(--line)}
+  .chip{padding:4px 10px;border-radius:999px;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:var(--muted);font-size:11.5px;
+    cursor:pointer;user-select:none;transition:all .15s}
+  .chip:hover{color:var(--ink);border-color:rgba(255,255,255,.22);
+    background:rgba(255,255,255,.09)}
+  .chip.on{background:linear-gradient(135deg,var(--accent),var(--accent2));
+    border-color:transparent;color:#03131c;font-weight:700;
+    box-shadow:0 4px 14px rgba(34,211,238,.3)}
+  .chip.on.red{background:linear-gradient(135deg,#fb3b5c,#e11d48);color:#fff;
+    box-shadow:0 4px 14px rgba(251,59,92,.34)}
+  #hits{padding:7px 16px;color:var(--muted);font-size:11.5px;
+    border-bottom:1px solid var(--line);display:none;
+    background:rgba(34,211,238,.06)}
+  #hits b{color:var(--accent)}
+  .empty{padding:26px 18px;color:var(--muted);font-size:12.5px;text-align:center;
+    line-height:1.6}
+  .unit .area{display:inline-block;margin-left:6px;padding:1px 7px;border-radius:999px;
+    background:rgba(59,130,246,.18);color:#a9c8ff;font-size:9.5px;font-weight:700;
+    letter-spacing:.04em;text-transform:uppercase;vertical-align:middle;
+    border:1px solid rgba(59,130,246,.3)}
+  mark{background:rgba(34,211,238,.32);color:#eaf6ff;border-radius:3px;padding:0 2px}
+
+  /* ---- unit detail sheet -------------------------------------------------
+     Replaces the list when a unit is picked, so the panel width is spent on
+     one unit's facts instead of a truncated row. */
+  #detail{flex:1;overflow-y:auto;overscroll-behavior:contain;display:none;
+    padding:0 0 10px}
+  body.detail #list,body.detail #chips,body.detail #searchwrap,
+  body.detail #hits{display:none}
+  body.detail #detail{display:block}
+  #detail::-webkit-scrollbar{width:8px}
+  #detail::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
+
+  .dhead{padding:12px 14px;border-bottom:1px solid var(--line);
+    background:linear-gradient(135deg,rgba(34,211,238,.12),transparent 70%)}
+  .dtop{display:flex;align-items:center;gap:9px}
+  .dtop .back{cursor:pointer;background:none;border:0;color:var(--muted);
+    font-size:17px;line-height:1;padding:2px 4px;border-radius:7px}
+  .dtop .back:hover{color:var(--ink);background:rgba(255,255,255,.08)}
+  .dtop .ic{font-size:22px;line-height:1}
+  .dtop .nm{font-weight:700;font-size:14.5px;flex:1;min-width:0}
+  .dcall{margin-top:8px;display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .badge2{display:inline-block;padding:2px 9px;border-radius:999px;font-size:10.5px;
+    font-weight:700;letter-spacing:.05em;text-transform:uppercase;
+    border:1px solid transparent}
+  .badge2.live{background:rgba(34,197,94,.18);color:#7ff0a8;
+    border-color:rgba(34,197,94,.4)}
+  .badge2.dead{background:rgba(251,59,92,.18);color:#ffadbc;
+    border-color:rgba(251,59,92,.42)}
+  .badge2.cs{background:rgba(34,211,238,.16);color:#9fe9f7;
+    border-color:rgba(34,211,238,.36)}
+  .badge2.ar{background:rgba(59,130,246,.18);color:#a9c8ff;
+    border-color:rgba(59,130,246,.32)}
+
+  .dsec{padding:11px 14px 4px;font-size:9.8px;font-weight:700;letter-spacing:.13em;
+    text-transform:uppercase;color:#6e86a3}
+  .drow{display:flex;gap:10px;padding:6px 14px;font-size:12.5px;align-items:baseline}
+  .drow .k{color:var(--muted);flex:0 0 92px}
+  .drow .v{color:var(--ink);flex:1;min-width:0;word-break:break-word;
+    font-variant-numeric:tabular-nums}
+  .drow .v.big{font-size:15px;font-weight:700}
+  .drow a{color:var(--accent);text-decoration:none}
+  .drow a:hover{text-decoration:underline}
+
+  .dgrid{display:flex;gap:8px;padding:4px 14px 2px}
+  .dgrid div{flex:1;background:rgba(255,255,255,.05);border:1px solid var(--line);
+    border-radius:11px;padding:8px 10px;text-align:center}
+  .dgrid b{display:block;font-size:17px;font-weight:700;line-height:1.2;
+    font-variant-numeric:tabular-nums}
+  .dgrid span{font-size:9.5px;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.08em;font-weight:600}
+
+  .dacts{display:flex;gap:7px;padding:12px 14px 4px;flex-wrap:wrap}
+  .dbtn{flex:1;min-width:96px;padding:8px 10px;border-radius:10px;cursor:pointer;
+    border:1px solid var(--line);background:rgba(255,255,255,.05);color:var(--ink);
+    font-size:12px;font-weight:600;transition:all .15s;text-align:center;
+    text-decoration:none;display:block}
+  .dbtn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.2)}
+  .dbtn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));
+    border-color:transparent;color:#03131c;
+    box-shadow:0 4px 14px rgba(34,211,238,.28)}
+  .dbtn.primary:hover{filter:brightness(1.08)}
+
+  #list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 8px 8px}
+  #list::-webkit-scrollbar{width:8px}
+  #list::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
+  #list::-webkit-scrollbar-track{background:transparent}
+  .unit{padding:10px 12px;margin:4px 0;border-radius:12px;cursor:pointer;
+        display:flex;gap:11px;align-items:flex-start;
+        border:1px solid transparent;transition:background .14s,border-color .14s}
+  .unit:hover{background:rgba(255,255,255,.06);border-color:var(--line)}
+  .unit.sel{background:linear-gradient(100deg,rgba(34,211,238,.18),rgba(59,130,246,.07));
+    border-color:rgba(34,211,238,.45);box-shadow:0 0 0 1px rgba(34,211,238,.18)}
+  .dot{width:9px;height:9px;border-radius:50%;margin-top:6px;flex:0 0 9px;
+       background:var(--unknown)}
+  .dot.online{background:var(--online);box-shadow:0 0 0 3px rgba(34,197,94,.2);
+    animation:beat 2.2s ease-in-out infinite}
+  .dot.offline{background:var(--offline);box-shadow:0 0 0 3px rgba(251,59,92,.22)}
+  .unit .nm{font-weight:600;letter-spacing:-.1px}
+  .unit .meta{color:var(--muted);font-size:11.5px;margin-top:3px;
+              font-variant-numeric:tabular-nums}
+  footer{padding:10px 16px;border-top:1px solid var(--line);
+         color:var(--muted);font-size:11px;display:flex;justify-content:space-between;
+         letter-spacing:.03em}
+  .leaflet-container{background:#070c14}
+  /* Leaflet's own chrome, restyled to match the glass panel. */
+  .leaflet-control-zoom a{background:var(--panel-solid)!important;color:var(--ink)!important;
+    border-color:var(--line)!important}
+  .leaflet-control-zoom a:hover{background:#16243a!important;color:var(--accent)!important}
+  .leaflet-control-attribution{background:rgba(6,9,16,.72)!important;color:#7f93ad!important;
+    font-size:10px!important;border-radius:8px 0 0 0}
+  .leaflet-control-attribution a{color:#9fb6d4!important}
+  /* Mute the OSM tiles a little. The map is context, the units are the story -
+     desaturating the basemap makes the coloured badges jump out. */
+  .leaflet-tile-pane{filter:grayscale(.45) brightness(.92) contrast(1.04)}
+  /* ---- map marker ----------------------------------------------------
+     A big round badge carrying the vehicle glyph, with a separate arrow
+     orbiting it for heading. The glyph stays UPRIGHT and only the arrow
+     rotates - a rotated car emoji reads as a crashed car, not a heading. */
+  .pin{position:relative;width:0;height:0}
+
+  /* soft pulse so a live unit catches the eye across the room */
+  .pin .halo{position:absolute;left:-26px;top:-26px;width:52px;height:52px;
+    border-radius:50%;background:var(--online);opacity:.25;
+    animation:pulse 2s ease-out infinite}
+  .pin.lost .halo{background:var(--offline);animation:none;opacity:.3}
+  @keyframes pulse{
+    0%{transform:scale(.6);opacity:.45}
+    70%{transform:scale(1.15);opacity:0}
+    100%{transform:scale(1.15);opacity:0}
+  }
+
+  /* heading arrow, rotated by --b; sits outside the badge */
+  .pin .dir{position:absolute;left:-30px;top:-30px;width:60px;height:60px;
+    transform:rotate(var(--b,0deg));transition:transform .45s ease-out}
+  .pin .dir::before{content:"";position:absolute;left:50%;top:-3px;
+    transform:translateX(-50%);
+    border-left:8px solid transparent;border-right:8px solid transparent;
+    border-bottom:14px solid var(--online);
+    filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
+  .pin.lost .dir::before{border-bottom-color:var(--offline)}
+
+  /* the badge itself - white disc so the glyph pops on any tile */
+  .pin .badge{position:absolute;left:-22px;top:-22px;width:44px;height:44px;
+    border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:24px;line-height:1;background:#f6f8fa;
+    border:3px solid var(--online);
+    box-shadow:0 3px 10px rgba(0,0,0,.55);transition:border-color .3s}
+  .pin.lost .badge{border-color:var(--offline);filter:grayscale(.85);opacity:.8}
+  .pin.sel .badge{border-color:var(--accent);
+    box-shadow:0 0 0 5px rgba(34,211,238,.4),0 0 24px rgba(34,211,238,.45),
+               0 3px 10px rgba(0,0,0,.55)}
+
+  /* Name plate under the badge. Units that patrol close together (Paltan foot
+     officer vs Motijheel car) would stack their plates on top of each other at
+     city zoom, so every other unit flips its plate above the badge. */
+  .pin .tag{position:absolute;top:26px;left:0;transform:translateX(-50%);
+    white-space:nowrap;background:rgba(8,13,22,.88);
+    -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
+    border:1px solid var(--line);
+    border-radius:7px;padding:2px 8px;font-size:11.5px;font-weight:600;
+    color:var(--ink);box-shadow:0 3px 10px rgba(0,0,0,.55)}
+  .pin.flip .tag{top:auto;bottom:26px}
+  /* 23 units at city zoom is a wall of text. Below zoom 13 the badges alone
+     carry the picture; zoom in and the plates come back. */
+  .zfar .pin .tag{display:none}
+  .zfar .pin.sel .tag{display:block}   /* except the one being followed */
+
+  /* Units filtered out by the search fade into the background rather than
+     disappearing - the operator keeps a sense of the whole fleet. A match
+     always keeps its plate, even zoomed out. */
+  .pin.dim{opacity:.22;filter:grayscale(1)}
+  .pin.dim .tag,.pin.dim .halo{display:none}
+  .zfar .pin.hit .tag{display:block}
+  .pin.lost .tag{color:#ffc9c4;border-color:var(--offline)}
+  .pin .tag .sp{color:var(--muted);font-weight:400}
+  #err{position:absolute;z-index:1000;left:50%;transform:translateX(-50%);top:16px;
+    background:rgba(94,15,32,.94);border:1px solid var(--offline);color:#ffe1e6;
+    padding:9px 16px;border-radius:11px;font-size:12.5px;display:none;
+    box-shadow:0 10px 30px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+  <div id="side">
+    <header>
+      <div class="grow">
+        <h1>999 · Patrol Units</h1>
+        <div class="sub"><span class="live"></span>Live resource map — Dhaka Metropolitan</div>
+      </div>
+      <button id="collapse" class="iconbtn" title="Hide panel (B)">&#10094;</button>
+    </header>
+    <div id="stats">
+      <div><b id="s-total">–</b><span>units</span></div>
+      <div class="ok"><b id="s-online" style="color:var(--online)">–</b><span>online</span></div>
+      <div class="bad"><b id="s-offline" style="color:var(--offline)">–</b><span>no signal</span></div>
+    </div>
+    <div id="searchwrap">
+      <span class="mag">&#128269;</span>
+      <input id="search" type="search" autocomplete="off" spellcheck="false"
+             placeholder="Search unit, ID or area — e.g. Mirpur, 101, moto">
+      <button id="clear" title="Clear (Esc)">&times;</button>
+    </div>
+    <div id="chips">
+      <span class="chip on" data-f="all">All</span>
+      <span class="chip" data-f="car">&#128658; Cars</span>
+      <span class="chip" data-f="motorcycle">&#127949; Bikes</span>
+      <span class="chip" data-f="person">&#128110; Officers</span>
+      <span class="chip red" data-f="nosignal">No signal</span>
+    </div>
+    <div id="hits"></div>
+    <div id="list"></div>
+    <div id="detail"></div>
+    <footer><span id="clock">—</span><span id="poll">polling 2s</span></footer>
+  </div>
+  <div id="map"></div>
+  <!-- Shown only while the panel is hidden. Clicking a vehicle on the map
+       brings the panel back too. -->
+  <button id="expand" title="Show panel (B)">&#9776;</button>
+  <div id="err"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+// Everything is same-origin: dashboard/serve.py relays /api/* to Traccar and
+// adds the credentials server-side. No API key, no CORS, no password in here.
+const POLL_MS = 2000;
+const TRAIL_MAX = 120;                 // ~4 min of breadcrumbs per unit
+const ICON = { car:"🚓", motorcycle:"🏍️", person:"👮", default:"📍" };
+
+const LABEL_ZOOM = 13;     // below this, badges only - no name plates
+
+// Landmarks used to describe where a unit is in words ("420 m NE of Farmgate")
+// instead of only lat/lon. Deliberately a local table rather than a reverse
+// geocoding call: it is instant, works with no internet, and cannot rate-limit
+// us mid-demo. Swap in Nominatim later if street-level addresses are wanted.
+const LANDMARKS = [
+  ["Motijheel Shapla Chattar", 23.7330, 90.4172], ["Paltan Mor", 23.7350, 90.4130],
+  ["Gulistan", 23.7250, 90.4110],                 ["Sadarghat Terminal", 23.7075, 90.4108],
+  ["Kotwali", 23.7120, 90.4020],                  ["Chawkbazar", 23.7180, 90.3950],
+  ["Lalbagh Fort", 23.7195, 90.3885],             ["Azimpur", 23.7280, 90.3860],
+  ["Dhaka University TSC", 23.7330, 90.3950],     ["Shahbagh", 23.7386, 90.3958],
+  ["Ramna Park", 23.7370, 90.4020],               ["Segunbagicha", 23.7340, 90.4080],
+  ["Kakrail", 23.7395, 90.4090],                  ["Malibagh", 23.7520, 90.4190],
+  ["Rampura Bridge", 23.7600, 90.4180],           ["Khilgaon", 23.7500, 90.4290],
+  ["Basabo", 23.7430, 90.4310],                   ["Mugda", 23.7380, 90.4260],
+  ["Jatrabari", 23.7104, 90.4348],                ["Sayedabad", 23.7150, 90.4270],
+  ["Demra", 23.7180, 90.4750],                    ["Wari", 23.7180, 90.4160],
+  ["Gandaria", 23.7060, 90.4230],                 ["Kamrangirchar", 23.7220, 90.3720],
+  ["Hazaribagh", 23.7360, 90.3660],               ["Dhanmondi 27", 23.7461, 90.3742],
+  ["Kalabagan", 23.7420, 90.3830],                ["Karwan Bazar", 23.7509, 90.3935],
+  ["Farmgate", 23.7583, 90.3897],                 ["Tejgaon", 23.7639, 90.3934],
+  ["Mohakhali", 23.7784, 90.4048],                ["Banani", 23.7936, 90.4043],
+  ["Gulshan 1", 23.7806, 90.4147],                ["Gulshan 2", 23.7925, 90.4148],
+  ["Badda", 23.7810, 90.4260],                    ["Bashundhara Gate", 23.8180, 90.4260],
+  ["Kuril Flyover", 23.8280, 90.4190],            ["Khilkhet", 23.8290, 90.4180],
+  ["Hazrat Shahjalal Airport", 23.8433, 90.3978], ["Uttara Sector 7", 23.8759, 90.3795],
+  ["Uttara House Building", 23.8687, 90.3993],    ["Mirpur 10 Circle", 23.8070, 90.3685],
+  ["Mirpur 1", 23.7980, 90.3540],                 ["Mirpur 12", 23.8280, 90.3650],
+  ["Kazipara", 23.7960, 90.3720],                 ["Shyamoli", 23.7740, 90.3660],
+  ["Mohammadpur Bus Stand", 23.7600, 90.3590],    ["Adabor", 23.7770, 90.3560],
+  ["Agargaon", 23.7770, 90.3800],                 ["Cantonment", 23.8100, 90.3950],
+];
+
+const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE",
+                 "S","SSW","SW","WSW","W","WNW","NW","NNW"];
+const compass = deg => COMPASS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16];
+
+function haversineM(aLat, aLon, bLat, bLon) {
+  const R = 6371000, r = Math.PI / 180;
+  const dLat = (bLat - aLat) * r, dLon = (bLon - aLon) * r;
+  const h = Math.sin(dLat / 2) ** 2
+          + Math.cos(aLat * r) * Math.cos(bLat * r) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(Math.min(1, h)));
+}
+
+function bearingTo(aLat, aLon, bLat, bLon) {
+  const r = Math.PI / 180;
+  const y = Math.sin((bLon - aLon) * r) * Math.cos(bLat * r);
+  const x = Math.cos(aLat * r) * Math.sin(bLat * r)
+          - Math.sin(aLat * r) * Math.cos(bLat * r) * Math.cos((bLon - aLon) * r);
+  return (Math.atan2(y, x) / r + 360) % 360;
+}
+
+/** "320 m NE of Motijheel Shapla Chattar" - nearest landmark to a position. */
+function describePlace(lat, lon) {
+  let best = null, bestD = Infinity;
+  for (const [nm, la, lo] of LANDMARKS) {
+    const d = haversineM(lat, lon, la, lo);
+    if (d < bestD) { bestD = d; best = [nm, la, lo]; }
+  }
+  if (!best) return "—";
+  if (bestD < 90) return `at ${best[0]}`;
+  const dir = compass(bearingTo(best[1], best[2], lat, lon));
+  const dist = bestD < 1000 ? `${Math.round(bestD / 10) * 10} m`
+                            : `${(bestD / 1000).toFixed(1)} km`;
+  return `${dist} ${dir} of ${best[0]}`;
+}
+
+const map = L.map("map", { zoomControl:true, attributionControl:true })
+             .setView([23.78, 90.40], 12);
+
+function applyLabelZoom() {
+  document.getElementById("map").classList.toggle("zfar", map.getZoom() < LABEL_ZOOM);
+}
+map.on("zoomend", applyLabelZoom);
+applyLabelZoom();
+L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+  maxZoom: 19, attribution: "© OpenStreetMap"
+}).addTo(map);
+
+const units = {};          // deviceId -> {device, marker, trail, latlngs}
+let selected = null, follow = false, framed = false;
+let query = "", chip = "all";     // search box text, active category chip
+let lastDevices = [], lastPosById = {};   // last full poll, for instant redraws
+let detailFor = null;                     // deviceId whose detail sheet is open
+let pendingUnit = null;                   // ?unit=... to open after first poll
+
+// 'area' comes from the Traccar device attributes, written by seed_resources.py.
+const areaOf = d => (d.attributes && d.attributes.area) || "";
+
+// A unit matches when every whitespace-separated term appears somewhere in its
+// name, id, category or area - so "mirpur moto" narrows, it does not widen.
+function matches(dev) {
+  if (chip === "nosignal") { if (isOnline(dev)) return false; }
+  else if (chip !== "all" && dev.category !== chip) return false;
+  if (!query) return true;
+  const hay = `${dev.name} ${dev.uniqueId} ${dev.category} ${areaOf(dev)}`.toLowerCase();
+  return query.split(/\s+/).filter(Boolean).every(t => hay.includes(t));
+}
+
+const filtering = () => !!query || chip !== "all";
+
+const esc = s => String(s).replace(/[&<>"]/g,
+  c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+
+// Highlight the matched terms in the list so it is obvious WHY a row matched.
+function hilite(text) {
+  let out = esc(text);
+  if (!query) return out;
+  for (const t of query.split(/\s+/).filter(Boolean)) {
+    const re = new RegExp("(" + t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + ")", "ig");
+    out = out.replace(re, "<mark>$1</mark>");
+  }
+  return out;
+}
+
+const $ = id => document.getElementById(id);
+const get = u => fetch(u, {cache:"no-store"}).then(r => {
+  if (!r.ok) throw new Error(u + " → HTTP " + r.status);
+  return r.json();
+});
+
+function showError(msg) {
+  const e = $("err");
+  if (!msg) { e.style.display = "none"; return; }
+  e.textContent = msg; e.style.display = "block";
+}
+
+// Short plate for the marker: "101" out of "Patrol Car 101 - Motijheel".
+function shortLabel(dev) {
+  const num = (dev.uniqueId.match(/(\d+)\s*$/) || [])[1];
+  return num ? `${dev.category === "person" ? "OFF" : "UNIT"} ${num}` : dev.name;
+}
+
+function pinIcon(dev, pos, online, isSel) {
+  const emoji = ICON[dev.category] || ICON.default;
+  const kmh = pos ? Math.round(pos.speed * 1.852) : 0;   // knots → km/h
+  const hit = matches(dev);
+  const cls = `pin ${online ? "" : "lost"} ${isSel ? "sel" : ""} `
+            + (dev.id % 2 ? "flip " : " ")
+            + (filtering() ? (hit ? "hit" : "dim") : "");
+  return L.divIcon({
+    className: "", iconSize: [0,0],
+    html: `<div class="${cls}" style="--b:${(pos && pos.course) || 0}deg">
+             ${online ? '<div class="halo"></div>' : ""}
+             <div class="dir"></div>
+             <div class="badge">${emoji}</div>
+             <div class="tag">${shortLabel(dev)}${
+               online ? ` <span class="sp">${kmh} km/h</span>` : ""}</div>
+           </div>`
+  });
+}
+
+// Traccar status for an OsmAnd device goes: "online" -> "unknown" once it is
+// quiet for status.timeout (60s) -> "offline" once it has been quiet a good
+// while longer. Never assume one or the other; test for NOT "online". For the
+// control room both non-online states mean the same thing - we have lost the
+// unit - so we paint both red and say "no signal".
+function isOnline(dev){ return dev.status === "online"; }
+
+function lastSeen(dev) {
+  if (!dev.lastUpdate) return "never reported";
+  const secs = Math.max(0, (Date.now() - new Date(dev.lastUpdate)) / 1000);
+  if (secs < 90)   return `no signal ${Math.round(secs)}s`;
+  if (secs < 5400) return `no signal ${Math.round(secs / 60)}m`;
+  return `no signal ${Math.round(secs / 3600)}h`;
+}
+
+async function tick() {
+  let devices, positions;
+  try {
+    [devices, positions] = await Promise.all([get("/api/devices"), get("/api/positions")]);
+    showError(null);
+  } catch (e) {
+    showError(e.message + " — is Traccar up and the feeder running?");
+    return;
+  }
+
+  const posById = Object.fromEntries(positions.map(p => [p.deviceId, p]));
+
+  for (const dev of devices) {
+    const p = posById[dev.id];
+    if (!p) continue;                       // no fix yet — nothing to draw
+    const ll = [p.latitude, p.longitude];
+    const online = isOnline(dev);
+    let u = units[dev.id];
+
+    if (!u) {
+      // zIndexOffset keeps the badges above the trails at every zoom
+      const marker = L.marker(ll, { icon: pinIcon(dev, p, online, selected === dev.id),
+                                    zIndexOffset: 1000, riseOnHover: true }).addTo(map);
+      const trail  = L.polyline([ll], { color:"#58a6ff", weight:4, opacity:.7 }).addTo(map);
+      marker.on("click", () => select(dev.id, true));   // true = clicked on the map
+      u = units[dev.id] = { marker, trail, latlngs:[ll] };
+    } else {
+      u.marker.setLatLng(ll);
+      u.marker.setIcon(pinIcon(dev, p, online, selected === dev.id));
+      u.latlngs.push(ll);
+      if (u.latlngs.length > TRAIL_MAX) u.latlngs.shift();
+      u.trail.setLatLngs(u.latlngs);
+      u.trail.setStyle({ color: online ? "#58a6ff" : "#f85149",
+                         opacity: filtering() && !matches(dev) ? 0.08 : 0.7 });
+    }
+    u.device = dev; u.pos = p;
+    if (follow && selected === dev.id) map.panTo(ll, { animate:true });
+  }
+
+  // Frame the whole fleet once, instead of guessing a city-wide zoom. Padded
+  // generously so the 44px badges and their name plates are never clipped.
+  if (!framed) {
+    const pts = Object.values(units).map(u => u.marker.getLatLng());
+    if (pts.length) {
+      map.fitBounds(L.latLngBounds(pts), { padding: [90, 90], maxZoom: 14 });
+      applyLabelZoom();
+      framed = true;
+    }
+  }
+
+  lastDevices = devices;
+  lastPosById = posById;
+
+  if (pendingUnit) {
+    const want = String(pendingUnit).toLowerCase();
+    const hit = devices.find(d => d.uniqueId.toLowerCase() === want
+                               || String(d.id) === want);
+    pendingUnit = null;
+    if (hit) { selected = hit.id; follow = true; openDetail(hit.id); }
+  }
+
+  renderList(devices, posById);
+  renderDetail();          // keep the open sheet's speed/place/status live
+  $("clock").textContent = new Date().toLocaleTimeString();
+}
+
+function renderList(devices, posById) {
+  const online = devices.filter(isOnline).length;
+  $("s-total").textContent   = devices.length;
+  $("s-online").textContent  = online;
+  $("s-offline").textContent = devices.length - online;
+
+  const shown = devices.filter(matches);
+
+  const hits = $("hits");
+  if (filtering()) {
+    hits.style.display = "block";
+    hits.innerHTML = `<b>${shown.length}</b> of ${devices.length} units`
+      + (shown.length ? " &middot; press Enter to zoom to them" : "");
+  } else {
+    hits.style.display = "none";
+  }
+
+  $("list").innerHTML = shown.length === 0
+    ? `<div class="empty">No unit matches that.<br>Try an area (Mirpur, Gulshan),
+         a number (101) or a type (moto).</div>`
+    : shown.map(d => {
+        const p = posById[d.id];
+        const online = isOnline(d);
+        const kmh = p ? (p.speed * 1.852).toFixed(0) : "–";      // knots → km/h
+        const where = p ? `${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}` : "no fix";
+        // A live unit shows speed + position; a lost one shows how long it has
+        // been silent - that is the number the control room actually reacts to.
+        const meta = online ? `${kmh} km/h · ${where}` : lastSeen(d);
+        const area = areaOf(d);
+        return `<div class="unit ${selected===d.id?"sel":""}" data-id="${d.id}">
+          <div class="dot ${online ? "online" : "offline"}"></div>
+          <div>
+            <div class="nm">${ICON[d.category]||ICON.default} ${hilite(d.name)}${
+              area ? `<span class="area">${hilite(area)}</span>` : ""}</div>
+            <div class="meta">${hilite(d.uniqueId)} · ${meta}</div>
+          </div></div>`;
+      }).join("");
+
+  for (const el of document.querySelectorAll(".unit"))
+    el.onclick = () => select(Number(el.dataset.id));
+}
+
+// ---- unit detail sheet ----------------------------------------------------
+const attr = (d, k, dflt = "—") => ((d.attributes || {})[k] ?? dflt) || dflt;
+
+function renderDetail() {
+  if (detailFor == null) return;
+  const dev = lastDevices.find(d => d.id === detailFor);
+  if (!dev) return;
+  const p = lastPosById[dev.id];
+  const online = isOnline(dev);
+  const kmh = p ? Math.round(p.speed * 1.852) : 0;          // knots -> km/h
+  const icon = ICON[dev.category] || ICON.default;
+  const phone = dev.phone || "";
+  const tel = phone.replace(/[^\d+]/g, "");
+
+  $("detail").innerHTML = `
+    <div class="dhead">
+      <div class="dtop">
+        <button class="back" id="dback" title="Back to list">&#10094;</button>
+        <span class="ic">${icon}</span>
+        <span class="nm">${esc(dev.name)}</span>
+      </div>
+      <div class="dcall">
+        <span class="badge2 ${online ? "live" : "dead"}">${
+          online ? "On duty" : "No signal"}</span>
+        <span class="badge2 cs">${esc(attr(dev, "callsign", dev.uniqueId))}</span>
+        <span class="badge2 ar">${esc(attr(dev, "area", ""))}</span>
+      </div>
+    </div>
+
+    <div class="dgrid">
+      <div><b style="color:${online ? "var(--online)" : "var(--offline)"}">${
+        online ? kmh : "—"}</b><span>km/h</span></div>
+      <div><b>${p && online ? compass(p.course) : "—"}</b><span>heading</span></div>
+      <div><b>${attr(dev, "crew", "—")}</b><span>crew</span></div>
+    </div>
+
+    <div class="dsec">Officer in charge</div>
+    <div class="drow"><span class="k">Name</span><span class="v big">${
+      esc(dev.contact || "—")}</span></div>
+    <div class="drow"><span class="k">Contact</span><span class="v">${
+      phone ? `<a href="tel:${esc(tel)}">${esc(phone)}</a>` : "—"}</span></div>
+    <div class="drow"><span class="k">Station</span><span class="v">${
+      esc(attr(dev, "station"))}</span></div>
+    <div class="drow"><span class="k">Shift</span><span class="v">${
+      esc(attr(dev, "shift"))}</span></div>
+
+    <div class="dsec">Resource</div>
+    <div class="drow"><span class="k">Unit ID</span><span class="v">${
+      esc(dev.uniqueId)}</span></div>
+    <div class="drow"><span class="k">Type</span><span class="v">${
+      esc(dev.category || "—")}</span></div>
+    <div class="drow"><span class="k">Vehicle</span><span class="v">${
+      esc(dev.model || "—")}</span></div>
+    <div class="drow"><span class="k">Registration</span><span class="v">${
+      esc(attr(dev, "plate"))}</span></div>
+
+    <div class="dsec">Location</div>
+    <div class="drow"><span class="k">Place</span><span class="v">${
+      p ? esc(describePlace(p.latitude, p.longitude)) : "no fix"}</span></div>
+    <div class="drow"><span class="k">Area</span><span class="v">${
+      esc(attr(dev, "area"))}</span></div>
+    <div class="drow"><span class="k">Coordinates</span><span class="v" id="dcoord">${
+      p ? `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}` : "—"}</span></div>
+    <div class="drow"><span class="k">Last fix</span><span class="v">${
+      online ? "live · updates every 2 s" : esc(lastSeen(dev))}</span></div>
+
+    <div class="dacts">
+      <button class="dbtn primary" id="dcenter">Centre on map</button>
+      ${phone ? `<a class="dbtn" href="tel:${esc(tel)}">Call in-charge</a>` : ""}
+      <button class="dbtn" id="dcopy">Copy coordinates</button>
+    </div>`;
+
+  $("dback").onclick = closeDetail;
+  const c = $("dcenter");
+  if (c) c.onclick = () => {
+    const u = units[dev.id];
+    if (u) { follow = true; map.setView(u.marker.getLatLng(), Math.max(map.getZoom(), 15)); }
+  };
+  const cp = $("dcopy");
+  if (cp && p) cp.onclick = () => {
+    const txt = `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}`;
+    navigator.clipboard?.writeText(txt);
+    cp.textContent = "Copied";
+    setTimeout(() => { cp.textContent = "Copy coordinates"; }, 1200);
+  };
+}
+
+function openDetail(id) {
+  detailFor = id;
+  document.body.classList.add("detail");
+  renderDetail();
+  $("detail").scrollTop = 0;
+}
+
+function closeDetail() {
+  detailFor = null;
+  document.body.classList.remove("detail");
+  refresh();
+}
+
+function select(id, fromMap) {
+  follow = selected !== id ? true : !follow;
+  selected = id;
+  const u = units[id];
+  if (u && follow) map.setView(u.marker.getLatLng(), Math.max(map.getZoom(), 14));
+  $("poll").textContent = follow ? "following" : "polling 2s";
+  // Picking a unit - from the list or by clicking the vehicle on the map -
+  // opens its detail sheet. Clicking on the map also brings the panel back.
+  if (fromMap) setPanel(true);
+  openDetail(id);
+}
+
+// ---- collapsible panel ----------------------------------------------------
+function setPanel(open) {
+  document.body.classList.toggle("collapsed", !open);
+  try { localStorage.setItem("panelOpen", open ? "1" : "0"); } catch (e) { /* private mode */ }
+  // Leaflet must be told the viewport changed or the map stays the old size.
+  setTimeout(() => map.invalidateSize({ pan: false }), 340);
+}
+const panelOpen = () => !document.body.classList.contains("collapsed");
+
+$("collapse").onclick = () => setPanel(false);
+$("expand").onclick   = () => setPanel(true);
+
+document.addEventListener("keydown", e => {
+  if (e.target === searchBox) return;
+  if (e.key === "b" || e.key === "B") setPanel(!panelOpen());
+});
+
+try {
+  if (localStorage.getItem("panelOpen") === "0") document.body.classList.add("collapsed");
+} catch (e) { /* ignore */ }
+
+// ---- search wiring --------------------------------------------------------
+const searchBox = $("search");
+
+function refresh() {
+  // Redraw immediately on keystroke instead of waiting for the next 2s poll.
+  // Uses the last full poll so the counters stay consistent with tick(),
+  // including any device that has no position yet and so has no marker.
+  if (!lastDevices.length) return;
+  for (const u of Object.values(units)) {
+    if (!u.device) continue;
+    u.marker.setIcon(pinIcon(u.device, u.pos, isOnline(u.device),
+                             selected === u.device.id));
+    u.trail.setStyle({ opacity: filtering() && !matches(u.device) ? 0.08 : 0.7 });
+  }
+  renderList(lastDevices, lastPosById);
+}
+
+searchBox.addEventListener("input", () => {
+  query = searchBox.value.trim().toLowerCase();
+  $("clear").style.display = query ? "block" : "none";
+  refresh();
+});
+
+searchBox.addEventListener("keydown", e => {
+  if (e.key === "Escape") { clearSearch(); return; }
+  if (e.key !== "Enter") return;
+  // Zoom to whatever is currently matched.
+  const pts = Object.values(units)
+    .filter(u => u.device && matches(u.device))
+    .map(u => u.marker.getLatLng());
+  if (!pts.length) return;
+  follow = false; selected = null;
+  if (pts.length === 1) map.setView(pts[0], 15);
+  else map.fitBounds(L.latLngBounds(pts), { padding: [80, 80], maxZoom: 15 });
+  applyLabelZoom();
+});
+
+function clearSearch() {
+  searchBox.value = ""; query = "";
+  $("clear").style.display = "none";
+  refresh();
+}
+$("clear").onclick = clearSearch;
+
+for (const el of document.querySelectorAll(".chip")) {
+  el.onclick = () => {
+    chip = el.dataset.f;
+    for (const c of document.querySelectorAll(".chip")) c.classList.toggle("on", c === el);
+    refresh();
+  };
+}
+
+// "/" focuses the box - handy when driving the demo from the keyboard.
+document.addEventListener("keydown", e => {
+  if (e.key === "/" && document.activeElement !== searchBox) {
+    e.preventDefault(); searchBox.focus();
+  }
+});
+
+// Prefill from the URL so a filtered view is linkable:
+//   ?q=mirpur   ?filter=nosignal   ?q=101&filter=car
+(function fromUrl() {
+  const p = new URLSearchParams(location.search);
+  const q = p.get("q");
+  if (q) {
+    searchBox.value = q;
+    query = q.trim().toLowerCase();
+    $("clear").style.display = "block";
+  }
+  const f = p.get("filter");
+  if (f && document.querySelector(`.chip[data-f="${CSS.escape(f)}"]`)) {
+    chip = f;
+    for (const c of document.querySelectorAll(".chip"))
+      c.classList.toggle("on", c.dataset.f === f);
+  }
+  // ?panel=closed opens straight onto a full-bleed map - good for a wall
+  // display where nobody is going to click anything.
+  const panel = p.get("panel");
+  if (panel === "closed" || panel === "0") document.body.classList.add("collapsed");
+  if (panel === "open" || panel === "1") document.body.classList.remove("collapsed");
+
+  // ?unit=patrol-101 deep-links straight to one unit's detail sheet. Devices
+  // are not loaded yet, so remember it and open after the first poll.
+  pendingUnit = p.get("unit");
+})();
+
+tick();
+setInterval(tick, POLL_MS);
+</script>
+</body>
+</html>

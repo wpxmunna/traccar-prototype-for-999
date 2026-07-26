@@ -1,0 +1,52 @@
+<html>
+  
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../style.css">
+    <base target="_parent">
+    <title data-trilium-title>seedResources (create the fake patrol units)</title>
+  </head>
+  
+  <body>
+    <div class="content">
+       <h1 data-trilium-h1>seedResources (create the fake patrol units)</h1>
+
+      <div class="ck-content">
+        <p>A "device" in Traccar is any tracked resource — a car, a motorcycle, a
+          person. We create four fake units for the demo. The <code>uniqueId</code> is
+          the key the feeder will use; the
+<code>category</code> picks the map icon.</p>
+        
+<h4>Create the units (REST)</h4>
+
+<pre><code>PASS=$(sudo cat /etc/orchestrix/traccar.pw)
+T=http://10.10.185.1:7093
+
+curl -su admin999:$PASS -H &#x27;Content-Type: application/json&#x27; -X POST $T/api/devices \
+  -d &#x27;{&quot;name&quot;:&quot;Patrol Car 101 - Motijheel&quot;,&quot;uniqueId&quot;:&quot;patrol-101&quot;,&quot;category&quot;:&quot;car&quot;}&#x27;
+
+curl -su admin999:$PASS -H &#x27;Content-Type: application/json&#x27; -X POST $T/api/devices \
+  -d &#x27;{&quot;name&quot;:&quot;Patrol Car 102 - Gulshan/Uttara&quot;,&quot;uniqueId&quot;:&quot;patrol-102&quot;,&quot;category&quot;:&quot;car&quot;}&#x27;
+
+curl -su admin999:$PASS -H &#x27;Content-Type: application/json&#x27; -X POST $T/api/devices \
+  -d &#x27;{&quot;name&quot;:&quot;Moto Unit 201 - Mirpur&quot;,&quot;uniqueId&quot;:&quot;moto-201&quot;,&quot;category&quot;:&quot;motorcycle&quot;}&#x27;
+
+curl -su admin999:$PASS -H &#x27;Content-Type: application/json&#x27; -X POST $T/api/devices \
+  -d &#x27;{&quot;name&quot;:&quot;Officer 301 - Paltan foot patrol&quot;,&quot;uniqueId&quot;:&quot;officer-301&quot;,&quot;category&quot;:&quot;person&quot;}&#x27;
+</code></pre>
+
+        
+<h4>Verify</h4>
+
+<pre><code>curl -su admin999:$PASS $T/api/devices | python3 -m json.tool | grep -E &#x27;name|uniqueId&#x27;
+# expect the 4 units; in the web UI they appear in the left device list (grey = no data yet)</code></pre>
+
+        <p>Want more units for a fuller screen? Repeat the POST with new uniqueIds
+          (<code>patrol-103</code>, …) and add a matching route in the feeder's ROUTES
+          table — that is the only two places a unit is defined.</p>
+      </div>
+    </div>
+  </body>
+
+</html>

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>999 — Patrol Units (Google Maps)</title>
+<style>html,body,#map{height:100%;margin:0;background:#0d1117}</style>
+</head>
+<body>
+<div id="map"></div>
+<script>
+// Same page as index.html but on Google tiles - use this only when the client
+// insists on Google Maps. Put your key in the script tag at the bottom.
+//
+// Note what is NOT here: no btoa("admin:password"). The page calls this
+// server's /api/* and dashboard/serve.py adds the credentials, so the Traccar
+// container also needs no WEB_ORIGIN='*' CORS hole.
+const POLL_MS = 2000;
+let map, markers = {};
+
+const get = u => fetch(u, {cache:"no-store"}).then(r => r.json());
+
+function init() {
+  map = new google.maps.Map(document.getElementById("map"), {
+    center: {lat: 23.78, lng: 90.40}, zoom: 12, mapTypeControl: false
+  });
+  tick();
+  setInterval(tick, POLL_MS);
+}
+
+async function tick() {
+  let devices, positions;
+  try {
+    [devices, positions] = await Promise.all([get("/api/devices"), get("/api/positions")]);
+  } catch (e) { console.error("poll failed", e); return; }
+
+  const byId = Object.fromEntries(devices.map(d => [d.id, d]));
+  for (const p of positions) {
+    const dev = byId[p.deviceId];
+    if (!dev) continue;
+    const ll = { lat: p.latitude, lng: p.longitude };
+    const online = dev.status === "online";
+    if (!markers[p.deviceId]) {
+      markers[p.deviceId] = new google.maps.Marker({
+        map, position: ll, title: dev.name,
+        label: { text: dev.name, color: "#fff", fontSize: "11px" }
+      });
+    } else {
+      markers[p.deviceId].setPosition(ll);
+    }
+    markers[p.deviceId].setIcon({
+      path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW,
+      scale: 5, rotation: p.course || 0,
+      fillColor: online ? "#3fb950" : "#f85149", fillOpacity: 1,
+      strokeColor: "#0d1117", strokeWeight: 2
+    });
+  }
+}
+window.init = init;
+</script>
+<script async src="https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_KEY&callback=init"></script>
+</body>
+</html>

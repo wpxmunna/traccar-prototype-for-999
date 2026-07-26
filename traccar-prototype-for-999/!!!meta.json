@@ -1,0 +1,110 @@
+{
+	"formatVersion": 2,
+	"appVersion": "0.95.0",
+	"files": [
+		{
+			"isClone": false,
+			"noteId": "opKLWbpTufrY",
+			"notePath": [
+				"opKLWbpTufrY"
+			],
+			"title": "traccar-prototype-for-999",
+			"notePosition": 10,
+			"prefix": null,
+			"isExpanded": true,
+			"type": "text",
+			"mime": "text/html",
+			"attributes": [],
+			"format": "html",
+			"dataFileName": "traccar-prototype-for-999.html",
+			"attachments": [],
+			"dirFileName": "traccar-prototype-for-999",
+			"children": [
+				{
+					"isClone": false,
+					"noteId": "vRRtmd7TnxS2",
+					"notePath": [
+						"opKLWbpTufrY",
+						"vRRtmd7TnxS2"
+					],
+					"title": "installTraccar (run the tracking server)",
+					"notePosition": 10,
+					"prefix": null,
+					"isExpanded": false,
+					"type": "text",
+					"mime": "text/html",
+					"attributes": [],
+					"format": "html",
+					"dataFileName": "installTraccar (run the tracki.html",
+					"attachments": []
+				},
+				{
+					"isClone": false,
+					"noteId": "llEZuIVILRvW",
+					"notePath": [
+						"opKLWbpTufrY",
+						"llEZuIVILRvW"
+					],
+					"title": "seedResources (create the fake patrol units)",
+					"notePosition": 20,
+					"prefix": null,
+					"isExpanded": false,
+					"type": "text",
+					"mime": "text/html",
+					"attributes": [],
+					"format": "html",
+					"dataFileName": "seedResources (create the fake.html",
+					"attachments": []
+				},
+				{
+					"isClone": false,
+					"noteId": "86gfkPbRibHC",
+					"notePath": [
+						"opKLWbpTufrY",
+						"86gfkPbRibHC"
+					],
+					"title": "mobilityFeeder (the mock movement stream service)",
+					"notePosition": 30,
+					"prefix": null,
+					"isExpanded": false,
+					"type": "text",
+					"mime": "text/html",
+					"attributes": [],
+					"format": "html",
+					"dataFileName": "mobilityFeeder (the mock movem.html",
+					"attachments": []
+				},
+				{
+					"isClone": false,
+					"noteId": "2VCn3Lxv89xB",
+					"notePath": [
+						"opKLWbpTufrY",
+						"2VCn3Lxv89xB"
+					],
+					"title": "dashboardAndDemoScript (what bd-police sees)",
+					"notePosition": 40,
+					"prefix": null,
+					"isExpanded": false,
+					"type": "text",
+					"mime": "text/html",
+					"attributes": [],
+					"format": "html",
+					"dataFileName": "dashboardAndDemoScript (what b.html",
+					"attachments": []
+				}
+			]
+		},
+		{
+			"noImport": true,
+			"dataFileName": "navigation.html"
+		},
+		{
+			"noImport": true,
+			"dataFileName": "index.html"
+		},
+		{
+			"noImport": true,
+			"dataFileName": "style.css"
+		}
+	]
+}

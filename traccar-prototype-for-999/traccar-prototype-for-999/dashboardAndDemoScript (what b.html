@@ -1,0 +1,91 @@
+<html>
+  
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../style.css">
+    <base target="_parent">
+    <title data-trilium-title>dashboardAndDemoScript (what bd-police sees)</title>
+  </head>
+  
+  <body>
+    <div class="content">
+       <h1 data-trilium-h1>dashboardAndDemoScript (what bd-police sees)</h1>
+
+      <div class="ck-content">
+        
+<h4>Day-1 dashboard: Traccar's own web UI (zero extra work)</h4>
+
+        <p>Open <code>http://10.10.185.1:7093</code>, log in, and you have the demo
+          screen: the device list on the left (green = online), moving markers on
+          the map, live updates over WebSocket — no refresh. Click a unit to follow
+          it; the <b>Reports → Route</b> menu replays where a unit drove — nice for
+          "full lifecycle" talk.</p>
+        
+<h4>The demo script (what we say to BD-Police)</h4>
+
+        <ol>
+          <li>"Every response resource — car, motorcycle, officer — is visible live." <i>(show the map,
+markers moving)</i>
+          </li>
+          <li>"A 999 case is dispatched to the nearest unit." <i>(point at Patrol 101 heading toward
+Motijheel — ties into the case DISPATCHED state in our CRM)</i>
+          </li>
+          <li>"If a unit loses signal, the control room sees it at once." <i>(stop that unit's feed —
+it goes offline/red)</i>
+          </li>
+          <li>"And we replay any unit's route for the case record." <i>(open Reports → Route)</i>
+          </li>
+        </ol>
+        
+<h4>Option: our own Google-Maps page (when the client insists on Google Maps)</h4>
+
+        <p>One static HTML file that polls Traccar's REST every 2 seconds and moves
+          Google markers. Needs a Google Maps API key; also set <code>-e CONFIG_USE_ENVIRONMENT_VARIABLES=true
+-e WEB_ORIGIN='*'</code> on the Traccar container so the browser may call
+          its API from another origin (demo-only setting).</p>
+<pre><code>&lt;!doctype html&gt;&lt;html&gt;&lt;head&gt;
+&lt;meta charset=&quot;utf-8&quot;&gt;&lt;title&gt;999 — Patrol Units&lt;/title&gt;
+&lt;style&gt;html,body,#map{height:100%;margin:0}&lt;/style&gt;&lt;/head&gt;&lt;body&gt;
+&lt;div id=&quot;map&quot;&gt;&lt;/div&gt;
+&lt;script&gt;
+const TRACCAR = &quot;http://10.10.185.1:7093&quot;;
+const AUTH = &quot;Basic &quot; + btoa(&quot;admin999:PASSWORD_HERE&quot;);   // demo only — never commit
+let map, markers = {};
+
+function init() {
+  map = new google.maps.Map(document.getElementById(&quot;map&quot;),
+        { center: {lat: 23.78, lng: 90.40}, zoom: 12 });
+  tick(); setInterval(tick, 2000);
+}
+async function tick() {
+  const dev = await get(&quot;/api/devices&quot;), pos = await get(&quot;/api/positions&quot;);
+  const names = Object.fromEntries(dev.map(d =&gt; [d.id, d.name]));
+  for (const p of pos) {
+    const ll = { lat: p.latitude, lng: p.longitude };
+    if (!markers[p.deviceId])
+      markers[p.deviceId] = new google.maps.Marker(
+        { map, position: ll, label: names[p.deviceId] || String(p.deviceId) });
+    else markers[p.deviceId].setPosition(ll);
+  }
+}
+const get = u =&gt; fetch(TRACCAR + u, { headers: { Authorization: AUTH } }).then(r =&gt; r.json());
+&lt;/script&gt;
+&lt;script async src=&quot;https://maps.googleapis.com/maps/api/js?key=YOUR_GOOGLE_MAPS_KEY&amp;callback=init&quot;&gt;&lt;/script&gt;
+&lt;/body&gt;&lt;/html&gt;</code></pre>
+
+        <p>No Google key? Swap the last script tag for Leaflet + OpenStreetMap —
+          same page shape, zero keys. The Traccar UI itself already ships several
+          map layers too.</p>
+        
+<h4>Later: inside the CRM</h4>
+
+        <p>omi embeds this as a "Patrol Units" page in the plane UI (same polling
+          code inside a React component), and the case form links the assigned unit
+          — so DISPATCHED shows the car actually moving toward the caller. Not needed
+          for the first client demo.</p>
+      </div>
+    </div>
+  </body>
+
+</html>

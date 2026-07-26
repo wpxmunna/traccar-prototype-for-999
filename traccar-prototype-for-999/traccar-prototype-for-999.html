@@ -1,0 +1,81 @@
+<html>
+  
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="style.css">
+    <base target="_parent">
+    <title data-trilium-title>traccar-prototype-for-999</title>
+  </head>
+  
+  <body>
+    <div class="content">
+       <h1 data-trilium-h1>traccar-prototype-for-999</h1>
+
+      <div class="ck-content">
+        <p><b>Goal.</b> A small, working demo we can show to BD-Police: a live map
+          dashboard where patrol cars, motorcycles and foot officers move in real
+          time. Nothing is real — the vehicles are fake and a small feeder service
+          streams mock GPS positions non-stop. But on screen it looks exactly like
+          a live fleet.</p>
+        <p><b>The engine is Traccar</b> (open source, Apache-2.0, <a href="https://www.traccar.org">traccar.org</a>).
+          We do not write a tracking server; we only feed it fake positions and show
+          its map.</p>
+<pre><code>mobility-feeder (python, systemd)          Traccar (docker on it_vm)
+  streams fake lat/lon every 2s   ──HTTP──►  :7094 position ingest
+  one loop route per unit                    :7093 web UI + REST + WebSocket
+                                                 │
+                                                 ▼
+                              dashboard: Traccar map (day 1)
+                              or our own Google-Maps page (option)</code></pre>
+
+        <p><b>The parts</b> — install in this order, each has its own child note:</p>
+        <ol>
+          <li><b>installTraccar</b> — run the Traccar server in docker on it_vm (15 min).</li>
+          <li><b>seedResources</b> — create the fake units (2 patrol cars, 1 motorcycle,
+            1 foot officer) with REST calls (5 min).</li>
+          <li><b>mobilityFeeder</b> — the mock data stream service. Full code + systemd
+            unit (15 min).</li>
+          <li><b>dashboardAndDemoScript</b> — what to open on screen and what to say
+            to the client; optional own Google-Maps page.</li>
+        </ol>
+        <p><b>Ports on it_vm</b> (bind 10.10.185.1, never 0.0.0.0 — house rule):</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Port</th>
+              <th>What</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>7093</td>
+              <td>Traccar web UI + REST API (container 8082)</td>
+            </tr>
+            <tr>
+              <td>7094</td>
+              <td>Position ingest, OsmAnd protocol (container 5055)</td>
+            </tr>
+          </tbody>
+        </table>
+        <p><b>Prerequisites.</b> WireGuard connected (<code>./wg-connect.sh btcl/clientX.conf</code>),
+          ssh to it_vm, docker present on it_vm. No GPS hardware, no SIM, no Google
+          key needed for the day-1 version.</p>
+        <p><b>Done when:</b>
+        </p>
+        <ul>
+          <li>http://10.10.185.1:7093 opens and shows the map.</li>
+          <li>4 units exist and show <b>green</b> (online).</li>
+          <li>Markers move on the map by themselves — no page refresh.</li>
+          <li>Stop the feeder for one unit → it turns offline on the dashboard. (Bonus:
+            this also demonstrates our monitoring story — loss of signal is visible
+            at once.)</li>
+        </ul>
+        <p><b>Owner.</b> Any developer can install this alone in ~30 minutes by following
+          the child notes top to bottom. Embedding the map into the CRM UI (a "Patrol
+          Units" page) is omi's task later — the demo does not depend on it.</p>
+      </div>
+    </div>
+  </body>
+
+</html>

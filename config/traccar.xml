@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE properties SYSTEM 'http://java.sun.com/dtd/properties.dtd'>
+<properties>
+
+    <!-- 999 demo config. Mounted over /opt/traccar/conf/traccar.xml.
+         Documentation: https://www.traccar.org/configuration-file/
+
+         NOTE: traccar/traccar:6.5 has NO conf/default.xml - the defaults live
+         inside the jar and are loaded automatically. Do not add a
+         'config.default' entry pointing at ./conf/default.xml: the file does
+         not exist and the container will restart-loop with no log output.
+         This file must therefore repeat the stock database entries below. -->
+
+    <!-- Stock settings, copied verbatim from the image. Embedded H2 database
+         in the mounted data volume - fine for a demo, no MySQL needed. -->
+    <entry key='database.driver'>org.h2.Driver</entry>
+    <entry key='database.url'>jdbc:h2:./data/database</entry>
+    <entry key='database.user'>sa</entry>
+    <entry key='database.password'></entry>
+
+    <!-- Web UI + REST API. Published on the host as 7093. -->
+    <entry key='web.port'>8082</entry>
+
+    <!-- OsmAnd position ingest - the only device protocol we expose (host 7094).
+         Traccar ships ~200 protocol decoders; the rest stay unpublished. -->
+    <entry key='osmand.port'>5055</entry>
+
+    <!-- Demo-critical: a unit goes offline this many seconds after its last
+         position. Traccar's default is 600 (10 min), far too slow to show the
+         "unit loses signal" beat live in front of the client. -->
+    <entry key='status.timeout'>60</entry>
+
+    <!-- 19 live units x one position every 2 s is roughly 800k rows a day.
+         Keep a week of history so the H2 file cannot grow without bound on a
+         demo box that is left running. Reports -> Route still has plenty of
+         history to replay for the client. -->
+    <entry key='database.historyDays'>7</entry>
+
+    <!-- The first account registered becomes the administrator; that is how
+         scripts/bootstrap_admin.py provisions admin999. Set this to false
+         after seeding if the demo box is reachable by anyone else. -->
+    <entry key='web.registration'>true</entry>
+
+</properties>

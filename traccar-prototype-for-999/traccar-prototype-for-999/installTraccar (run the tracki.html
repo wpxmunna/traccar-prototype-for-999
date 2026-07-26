@@ -1,0 +1,65 @@
+<html>
+  
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../style.css">
+    <base target="_parent">
+    <title data-trilium-title>installTraccar (run the tracking server)</title>
+  </head>
+  
+  <body>
+    <div class="content">
+       <h1 data-trilium-h1>installTraccar (run the tracking server)</h1>
+
+      <div class="ck-content">
+        <p>We run Traccar as one docker container on it_vm. It keeps its data in
+          an embedded H2 database inside a mounted folder — fine for a demo, no MySQL
+          needed.</p>
+        
+<h4>1. Create folders and start the container</h4>
+
+<pre><code>ssh it_vm
+sudo mkdir -p /opt/traccar/data /opt/traccar/logs
+
+sudo docker run -d --name traccar --restart unless-stopped \
+  -p 10.10.185.1:7093:8082 \
+  -p 10.10.185.1:7094:5055 \
+  -v /opt/traccar/data:/opt/traccar/data \
+  -v /opt/traccar/logs:/opt/traccar/logs \
+  traccar/traccar:6.5</code></pre>
+
+        <p>Note: we publish ONLY ports 8082 (web) and 5055 (OsmAnd ingest). Traccar
+          supports ~200 device protocols on other ports; we do not expose them —
+          our feeder speaks OsmAnd, the simplest one (plain HTTP GET).</p>
+        
+<h4>2. Create the admin account</h4>
+
+        <p>Open <code>http://10.10.185.1:7093</code> in a browser (WireGuard must be
+          up). Click
+<b>Register</b> and create the first account — the first registered
+          user becomes the administrator. Suggested name: <code>admin999</code>.</p>
+        <p>House secrets rule: do not put the password in any script or git. Store
+          it on it_vm in
+<code>/etc/orchestrix/traccar.pw</code> (chmod 600, root-owned)
+          so the seeding step can read it.</p>
+        
+<h4>3. Quick health check</h4>
+
+<pre><code>curl -s http://10.10.185.1:7093/api/server | head -c 200   # JSON =&gt; server is up
+sudo docker logs --tail 20 traccar                          # no stack traces expected</code></pre>
+
+        
+<h4>Troubleshooting</h4>
+
+        <ul>
+          <li>Port already in use → another service took 7093/7094; pick free 70xx ports
+            and change them everywhere in these notes.</li>
+          <li>Web page loads but map tiles are grey → it_vm has no internet route for
+            OpenStreetMap tiles; check outbound access. The demo needs tile downloads.</li>
+        </ul>
+      </div>
+    </div>
+  </body>
+
+</html>

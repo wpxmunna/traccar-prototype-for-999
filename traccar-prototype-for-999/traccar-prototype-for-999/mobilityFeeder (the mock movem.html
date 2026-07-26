@@ -1,0 +1,174 @@
+<html>
+  
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="../style.css">
+    <base target="_parent">
+    <title data-trilium-title>mobilityFeeder (the mock movement stream service)</title>
+  </head>
+  
+  <body>
+    <div class="content">
+       <h1 data-trilium-h1>mobilityFeeder (the mock movement stream service)</h1>
+
+      <div class="ck-content">
+        <p>This is the service the demo lives on: it streams mock mobility changes
+          non-stop. Plain Python 3, standard library only — nothing to install. Each
+          unit follows an endless loop of real Dhaka road waypoints; every 2 seconds
+          the feeder moves it forward by its speed, adds tiny jitter (so the trail
+          looks organic), and pushes the position to Traccar over the OsmAnd protocol
+          — one HTTP GET per unit per tick.</p>
+        <p>The <code>id</code> in each GET must equal the <code>uniqueId</code> created
+          in seedResources — that is the whole linkage.</p>
+        
+<h4>1. Install the code — <code>/opt/mobility-feeder/feeder.py</code> on it_vm</h4>
+
+<pre><code>#!/usr/bin/env python3
+&quot;&quot;&quot;mobility-feeder — streams fake patrol movement into Traccar (999 demo).
+
+Each unit drives an endless loop over real Dhaka road waypoints.
+Every TICK seconds we advance each unit along its route by its speed,
+interpolate the position, add a little jitter, and push it to Traccar
+using the OsmAnd protocol (one plain HTTP GET per unit per tick).
+&quot;&quot;&quot;
+import math, os, time, random, urllib.request, urllib.parse
+
+INGEST = os.environ.get(&quot;TRACCAR_INGEST&quot;, &quot;http://10.10.185.1:7094&quot;)
+TICK = 2.0  # seconds between position updates
+
+# unit -&gt; closed loop of (lat, lon) waypoints on Dhaka roads
+ROUTES = {
+    &quot;patrol-101&quot;: [(23.7104, 90.4074), (23.7286, 90.4126), (23.7509, 90.3935),
+                   (23.7461, 90.3742), (23.7269, 90.3890), (23.7104, 90.4074)],
+    &quot;patrol-102&quot;: [(23.7925, 90.4078), (23.8223, 90.4265), (23.8759, 90.3795),
+                   (23.8420, 90.3990), (23.7925, 90.4078)],
+    &quot;moto-201&quot;:   [(23.8042, 90.3667), (23.7937, 90.3537), (23.7746, 90.3657),
+                   (23.7900, 90.3720), (23.8042, 90.3667)],
+    &quot;officer-301&quot;: [(23.7286, 90.4126), (23.7305, 90.4152), (23.7278, 90.4168),
+                    (23.7260, 90.4140), (23.7286, 90.4126)],
+}
+SPEED_KMH = {&quot;patrol-101&quot;: 45, &quot;patrol-102&quot;: 55, &quot;moto-201&quot;: 35, &quot;officer-301&quot;: 5}
+
+
+def dist_km(a, b):
+    lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    h = (math.sin((lat2 - lat1) / 2) ** 2
+         + math.cos(lat1) * math.cos(lat2) * math.sin((lon2 - lon1) / 2) ** 2)
+    return 6371.0 * 2 * math.asin(math.sqrt(h))
+
+
+def bearing_deg(a, b):
+    lat1, lon1, lat2, lon2 = map(math.radians, (a[0], a[1], b[0], b[1]))
+    y = math.sin(lon2 - lon1) * math.cos(lat2)
+    x = (math.cos(lat1) * math.sin(lat2)
+         - math.sin(lat1) * math.cos(lat2) * math.cos(lon2 - lon1))
+    return (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
+
+
+def send(unit, lat, lon, speed_kmh, bearing):
+    q = urllib.parse.urlencode({
+        &quot;id&quot;: unit,
+        &quot;lat&quot;: f&quot;{lat:.6f}&quot;, &quot;lon&quot;: f&quot;{lon:.6f}&quot;,
+        &quot;speed&quot;: f&quot;{speed_kmh / 1.852:.1f}&quot;,   # OsmAnd wants knots
+        &quot;bearing&quot;: f&quot;{bearing:.0f}&quot;,
+    })
+    try:
+        urllib.request.urlopen(f&quot;{INGEST}/?{q}&quot;, timeout=5).read()
+    except Exception as e:
+        print(f&quot;[warn] {unit}: {e}&quot;, flush=True)
+
+
+class Unit:
+    def __init__(self, name):
+        self.name = name
+        self.route = ROUTES[name]
+        self.seg = 0          # index of the segment we are on
+        self.done_km = 0.0    # distance covered on that segment
+
+    def step(self):
+        step_km = SPEED_KMH[self.name] / 3600.0 * TICK
+        self.done_km += step_km
+        a, b = self.route[self.seg], self.route[self.seg + 1]
+        seg_km = max(dist_km(a, b), 1e-6)
+        while self.done_km &gt;= seg_km:            # segment finished -&gt; next one
+            self.done_km -= seg_km
+            self.seg = (self.seg + 1) % (len(self.route) - 1)
+            a, b = self.route[self.seg], self.route[self.seg + 1]
+            seg_km = max(dist_km(a, b), 1e-6)
+        f = self.done_km / seg_km
+        lat = a[0] + (b[0] - a[0]) * f + random.uniform(-1e-4, 1e-4)
+        lon = a[1] + (b[1] - a[1]) * f + random.uniform(-1e-4, 1e-4)
+        send(self.name, lat, lon, SPEED_KMH[self.name], bearing_deg(a, b))
+
+
+def main():
+    units = [Unit(n) for n in ROUTES]
+    print(f&quot;feeding {len(units)} units -&gt; {INGEST} every {TICK}s&quot;, flush=True)
+    while True:
+        t0 = time.time()
+        for u in units:
+            u.step()
+        time.sleep(max(0.0, TICK - (time.time() - t0)))
+
+
+if __name__ == &quot;__main__&quot;:
+    main()
+</code></pre>
+
+        
+<h4>2. Config — <code>/etc/orchestrix/traccar.env</code></h4>
+
+<pre><code>TRACCAR_INGEST=http://10.10.185.1:7094</code></pre>
+
+        <p>No password here — the OsmAnd ingest identifies units by their id, it
+          has no authentication. Only the seeding step needs the admin password.</p>
+        
+<h4>3. Run it as a service — <code>/etc/systemd/system/mobility-feeder.service</code></h4>
+
+<pre><code>[Unit]
+Description=999 demo mobility feeder (fake GPS stream into Traccar)
+After=network-online.target docker.service
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/orchestrix/traccar.env
+ExecStart=/usr/bin/python3 /opt/mobility-feeder/feeder.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+</code></pre>
+
+<pre><code>sudo systemctl daemon-reload
+sudo systemctl enable --now mobility-feeder
+journalctl -u mobility-feeder -n 5     # expect: feeding 4 units -&gt; ... every 2.0s</code></pre>
+
+        
+<h4>4. Verify the stream lands</h4>
+
+<pre><code>PASS=$(sudo cat /etc/orchestrix/traccar.pw)
+curl -su admin999:$PASS http://10.10.185.1:7093/api/positions | python3 -m json.tool | grep -E &#x27;deviceId|latitude&#x27;
+# run it twice a few seconds apart — the latitudes must change</code></pre>
+
+        
+<h4>Demo tricks</h4>
+
+        <ul>
+          <li><b>Unit goes down:</b> comment its line out of ROUTES and restart the feeder
+            — the unit turns offline on the dashboard within Traccar's timeout (default
+            10 min; set
+<code>status.timeout</code> lower, e.g. 60s, for a snappier demo).</li>
+          <li><b>Rush to a scene:</b> raise a unit's SPEED_KMH to 90 and restart — the
+            marker visibly speeds up while others keep cruising.</li>
+          <li><b>More units:</b> add a route + a speed — that is all.</li>
+        </ul>
+        <p><i>Later, if we productize:</i> this feeder is replaced by a Spring Boot
+          service (the 999 stack rule) that consumes real device positions; Traccar
+          and the dashboard do not change — only the source of the stream.</p>
+      </div>
+    </div>
+  </body>
+
+</html>
