@@ -158,6 +158,8 @@
     border-color:rgba(34,211,238,.36)}
   .badge2.ar{background:rgba(59,130,246,.18);color:#a9c8ff;
     border-color:rgba(59,130,246,.32)}
+  .badge2.obj{background:rgba(244,114,182,.18);color:#ffc2e0;
+    border-color:rgba(244,114,182,.42)}
 
   .dsec{padding:11px 14px 4px;font-size:9.8px;font-weight:700;letter-spacing:.13em;
     text-transform:uppercase;color:#6e86a3}
@@ -187,6 +189,118 @@
     border-color:transparent;color:#03131c;
     box-shadow:0 4px 14px rgba(34,211,238,.28)}
   .dbtn.primary:hover{filter:brightness(1.08)}
+  /* A disabled Save must LOOK disabled - the spec gates it on a valid point,
+     and a bright button that does nothing reads as a broken app. */
+  .dbtn[disabled]{opacity:.4;cursor:not-allowed;filter:grayscale(.7);
+    box-shadow:none}
+  .dbtn[disabled]:hover{filter:grayscale(.7)}
+
+  /* ---- add-resource sheet -------------------------------------------------
+     Lives in the panel, not a modal, so the map stays fully visible and
+     clickable while the user is picking a pin (spec 7.1). */
+  #addsheet{flex:1;overflow-y:auto;overscroll-behavior:contain;display:none}
+  body.adding #list,body.adding #chips,body.adding #searchwrap,
+  body.adding #hits,body.adding #detail,body.adding #stats{display:none}
+  body.adding #addsheet{display:block}
+  #addsheet::-webkit-scrollbar{width:8px}
+  #addsheet::-webkit-scrollbar-thumb{background:rgba(255,255,255,.14);border-radius:99px}
+
+  .astep{padding:12px 14px 4px;font-size:9.8px;font-weight:700;letter-spacing:.13em;
+    text-transform:uppercase;color:#6e86a3}
+  .atypes{display:flex;gap:8px;padding:4px 14px 2px;flex-wrap:wrap}
+  .atype{flex:1 1 calc(50% - 4px);padding:11px 6px;border-radius:12px;cursor:pointer;
+    text-align:center;
+    border:1px solid var(--line);background:rgba(255,255,255,.045);
+    transition:all .15s;user-select:none}
+  .atype:hover{background:rgba(255,255,255,.09)}
+  .atype .g{font-size:21px;line-height:1.1;display:block}
+  .atype .t{font-size:10.5px;font-weight:700;margin-top:5px;color:var(--muted);
+    letter-spacing:.03em}
+  /* One accent per type, carried through to the list row and map marker
+     so the three kinds are traceable end to end (spec 6.2). */
+  .atype.on[data-t="location"]{background:rgba(245,158,11,.2);
+    border-color:rgba(245,158,11,.65);box-shadow:0 0 0 1px rgba(245,158,11,.3)}
+  .atype.on[data-t="mobile_person"]{background:rgba(168,85,247,.2);
+    border-color:rgba(168,85,247,.65);box-shadow:0 0 0 1px rgba(168,85,247,.3)}
+  .atype.on[data-t="mobile_vehicle"]{background:rgba(34,211,238,.2);
+    border-color:rgba(34,211,238,.65);box-shadow:0 0 0 1px rgba(34,211,238,.3)}
+  .atype.on[data-t="object"]{background:rgba(244,114,182,.2);
+    border-color:rgba(244,114,182,.65);box-shadow:0 0 0 1px rgba(244,114,182,.3)}
+  .atype.on .t{color:var(--ink)}
+
+  .afield{padding:5px 14px}
+  .afield label{display:block;font-size:10.5px;color:var(--muted);margin-bottom:4px;
+    font-weight:600;letter-spacing:.03em}
+  .afield input,.afield select,.afield textarea{width:100%;padding:8px 10px;
+    border-radius:9px;border:1px solid var(--line);background:rgba(255,255,255,.05);
+    color:var(--ink);font-size:12.5px;outline:none;font-family:inherit}
+  .afield input:focus,.afield select:focus,.afield textarea:focus{
+    border-color:rgba(34,211,238,.6);box-shadow:0 0 0 3px rgba(34,211,238,.15)}
+  .afield textarea{min-height:64px;resize:vertical;
+    font-family:"Cascadia Mono",Consolas,monospace;font-size:12px}
+  .afield select option{background:#0c121f}
+  .afield.mono input{font-family:"Cascadia Mono",Consolas,monospace;
+    font-variant-numeric:tabular-nums}
+  .arow2{display:flex;gap:0}
+  .arow2 .afield{flex:1}
+
+  .atabs{display:flex;gap:6px;padding:6px 14px 8px}
+  .atab{flex:1;padding:7px 4px;border-radius:9px;cursor:pointer;text-align:center;
+    font-size:11px;font-weight:600;border:1px solid var(--line);
+    background:rgba(255,255,255,.05);color:var(--muted);transition:all .15s}
+  .atab:hover{color:var(--ink)}
+  .atab.on{background:linear-gradient(135deg,var(--accent),var(--accent2));
+    border-color:transparent;color:#03131c;box-shadow:0 4px 12px rgba(34,211,238,.28)}
+
+  .ahint{padding:2px 14px 8px;font-size:11px;color:var(--muted);line-height:1.5}
+
+  /* "Now click on the map" - the step people were missing, so it is loud
+     until it is satisfied, then it goes quiet. */
+  .drawcall{margin:6px 14px 8px;padding:10px 12px;border-radius:11px;
+    font-size:11.5px;line-height:1.55;color:#ffe0b8;
+    background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.45);
+    animation:callpulse 2s ease-in-out infinite}
+  .drawcall b{display:block;font-size:12.5px;color:#ffd08a;margin-bottom:3px}
+  .drawcall.done{animation:none;color:#9fe8bb;background:rgba(34,197,94,.12);
+    border-color:rgba(34,197,94,.4)}
+  .drawcall.done b{color:#7ff0a8}
+  @keyframes callpulse{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,0)}
+    50%{box-shadow:0 0 0 4px rgba(245,158,11,.16)}}
+  @media (prefers-reduced-motion:reduce){.drawcall{animation:none}}
+  /* Make it obvious the map is now a drawing surface. */
+  #map.drawing{cursor:crosshair}
+  #map.drawing .leaflet-grab{cursor:crosshair}
+  .achips{display:flex;gap:6px;flex-wrap:wrap;padding:0 14px 8px}
+  .achip{padding:3px 9px;border-radius:999px;border:1px dashed var(--line);
+    background:transparent;color:var(--muted);font-size:10.5px;cursor:pointer}
+  .achip:hover{color:var(--accent);border-color:rgba(34,211,238,.5)}
+
+  /* The resolution strip - the signature element (spec 6.3). Sticky so it is
+     visible whichever tab is open. */
+  #strip{position:sticky;bottom:0;margin-top:8px;padding:11px 14px;
+    border-top:1px solid var(--line);
+    background:linear-gradient(180deg,rgba(245,158,11,.09),rgba(12,18,31,.96));
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  #strip .coord{font-family:"Cascadia Mono",Consolas,monospace;font-size:13px;
+    font-weight:600;font-variant-numeric:tabular-nums;color:#ffd79a}
+  #strip .crumb{font-size:12px;margin-top:3px;color:var(--ink);font-weight:600;
+    min-height:16px}
+  #strip .crumb .sep{color:#6e86a3;margin:0 5px;font-weight:400}
+  #strip .from{font-size:10.5px;color:var(--muted);margin-top:4px}
+  #strip .approx{display:inline-block;margin-left:6px;padding:0 6px;border-radius:999px;
+    background:rgba(245,158,11,.2);border:1px solid rgba(245,158,11,.45);
+    color:#ffc773;font-size:9px;font-weight:700;letter-spacing:.06em;
+    text-transform:uppercase;vertical-align:middle}
+  #strip.empty .coord{color:var(--muted);font-weight:400;font-size:12px}
+  /* The one piece of motion in the whole app (spec 10) - the breadcrumb
+     arriving is what sells the concept. */
+  @keyframes crumbIn{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  #strip .crumb.fill{animation:crumbIn .32s ease-out}
+  @media (prefers-reduced-motion:reduce){#strip .crumb.fill{animation:none}}
+
+  .aerr{margin:0 14px 8px;padding:8px 11px;border-radius:9px;font-size:11.5px;
+    background:rgba(251,59,92,.14);border:1px solid rgba(251,59,92,.4);
+    color:#ffc2cc;display:none;line-height:1.5}
 
   #list{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:6px 8px 8px}
   #list::-webkit-scrollbar{width:8px}
@@ -203,6 +317,7 @@
   .dot.online{background:var(--online);box-shadow:0 0 0 3px rgba(34,197,94,.2);
     animation:beat 2.2s ease-in-out infinite}
   .dot.offline{background:var(--offline);box-shadow:0 0 0 3px rgba(251,59,92,.22)}
+  .dot.obj{background:#f472b6;box-shadow:0 0 0 3px rgba(244,114,182,.2)}
   .unit .nm{font-weight:600;letter-spacing:-.1px}
   .unit .meta{color:var(--muted);font-size:11.5px;margin-top:3px;
               font-variant-numeric:tabular-nums}
@@ -254,6 +369,12 @@
     border:3px solid var(--online);
     box-shadow:0 3px 10px rgba(0,0,0,.55);transition:border-color .3s}
   .pin.lost .badge{border-color:var(--offline);filter:grayscale(.85);opacity:.8}
+  /* A static object is neither live nor lost - give it its own colour so it
+     never reads as a failed unit. */
+  .pin.obj .badge{border-color:#f472b6;background:#fff0f7}
+  .pin.obj .dir{display:none}
+  .pin.obj .halo{display:none}
+  .pin.obj .tag{color:#ffd3ea;border-color:rgba(244,114,182,.55)}
   .pin.sel .badge{border-color:var(--accent);
     box-shadow:0 0 0 5px rgba(34,211,238,.4),0 0 24px rgba(34,211,238,.45),
                0 3px 10px rgba(0,0,0,.55)}
@@ -294,6 +415,7 @@
         <h1>999 · Patrol Units</h1>
         <div class="sub"><span class="live"></span>Live resource map — Dhaka Metropolitan</div>
       </div>
+      <button id="addbtn" class="iconbtn" title="Add resource (A)">&#43;</button>
       <button id="collapse" class="iconbtn" title="Hide panel (B)">&#10094;</button>
     </header>
     <div id="stats">
@@ -317,6 +439,50 @@
     <div id="hits"></div>
     <div id="list"></div>
     <div id="detail"></div>
+
+    <div id="addsheet">
+      <div class="dhead">
+        <div class="dtop">
+          <button class="back" id="acancel" title="Cancel">&#10094;</button>
+          <span class="ic">&#43;</span>
+          <span class="nm">Add resource</span>
+        </div>
+      </div>
+
+      <div class="astep">1 · What are you adding?</div>
+      <div class="atypes">
+        <div class="atype on" data-t="mobile_vehicle">
+          <span class="g">&#128658;</span><span class="t">Vehicle</span></div>
+        <div class="atype" data-t="mobile_person">
+          <span class="g">&#128110;</span><span class="t">Person</span></div>
+        <div class="atype" data-t="object">
+          <span class="g">&#127919;</span><span class="t">Object</span></div>
+        <div class="atype" data-t="location">
+          <span class="g">&#127968;</span><span class="t">Location</span></div>
+      </div>
+      <div id="afields"></div>
+
+      <div class="astep">2 · Where is it?</div>
+      <div class="atabs">
+        <div class="atab on" data-m="map">Pick on map</div>
+        <div class="atab" data-m="paste">Paste a location</div>
+        <div class="atab" data-m="browse">Browse by area</div>
+      </div>
+      <div id="amode"></div>
+
+      <div class="aerr" id="aerr"></div>
+
+      <div id="strip" class="empty">
+        <div class="coord" id="s-coord">No location yet. Pick, paste, or browse.</div>
+        <div class="crumb" id="s-crumb"></div>
+        <div class="from" id="s-from"></div>
+      </div>
+
+      <div class="dacts">
+        <button class="dbtn primary" id="asave" disabled>Save resource</button>
+        <button class="dbtn" id="acancel2">Cancel</button>
+      </div>
+    </div>
     <footer><span id="clock">—</span><span id="poll">polling 2s</span></footer>
   </div>
   <div id="map"></div>
@@ -331,7 +497,12 @@
 // adds the credentials server-side. No API key, no CORS, no password in here.
 const POLL_MS = 2000;
 const TRAIL_MAX = 120;                 // ~4 min of breadcrumbs per unit
-const ICON = { car:"🚓", motorcycle:"🏍️", person:"👮", default:"📍" };
+const ICON = { car:"🚓", motorcycle:"🏍️", person:"👮", object:"🎯", default:"📍" };
+// An object is a static point a patrol gets assigned to. Traccar has no such
+// category, so it comes back as `default` - the resourceType attribute is what
+// actually distinguishes it.
+const iconFor = d => (((d.attributes || {}).resourceType === "object")
+  ? ICON.object : (ICON[d.category] || ICON.default));
 
 const LABEL_ZOOM = 13;     // below this, badges only - no name plates
 
@@ -419,7 +590,9 @@ let selected = null, follow = false, framed = false;
 let query = "", chip = "all";     // search box text, active category chip
 let lastDevices = [], lastPosById = {};   // last full poll, for instant redraws
 let detailFor = null;                     // deviceId whose detail sheet is open
+const beats = {};                         // uniqueId -> assigned patrol polyline
 let pendingUnit = null;                   // ?unit=... to open after first poll
+let pendingAssign = null;                 // ?assign=... to open after first poll
 
 // 'area' comes from the Traccar device attributes, written by seed_resources.py.
 const areaOf = d => (d.attributes && d.attributes.area) || "";
@@ -469,10 +642,12 @@ function shortLabel(dev) {
 }
 
 function pinIcon(dev, pos, online, isSel) {
-  const emoji = ICON[dev.category] || ICON.default;
+  const emoji = iconFor(dev);
   const kmh = pos ? Math.round(pos.speed * 1.852) : 0;   // knots → km/h
   const hit = matches(dev);
-  const cls = `pin ${online ? "" : "lost"} ${isSel ? "sel" : ""} `
+  const st = stateOf(dev);
+  const cls = `pin ${st === "lost" ? "lost" : ""} ${st === "static" ? "obj" : ""} `
+            + `${isSel ? "sel" : ""} `
             + (dev.id % 2 ? "flip " : " ")
             + (filtering() ? (hit ? "hit" : "dim") : "");
   return L.divIcon({
@@ -493,6 +668,23 @@ function pinIcon(dev, pos, online, isSel) {
 // control room both non-online states mean the same thing - we have lost the
 // unit - so we paint both red and say "no signal".
 function isOnline(dev){ return dev.status === "online"; }
+
+// A static resource - an object or a location - has no feed by design. Traccar
+// still ages it into "unknown", but calling that NO SIGNAL is wrong and it was
+// the single biggest source of false red on the map. Treat it as its own state.
+const isStatic = d => {
+  const a = d.attributes || {};
+  return !!a.static || a.resourceType === "object" || a.resourceType === "location";
+};
+/** "static" | "online" | "lost" - the one status the whole UI reasons about. */
+const stateOf = d => isStatic(d) ? "static" : (isOnline(d) ? "online" : "lost");
+
+const typeLabel = d => {
+  const t = (d.attributes || {}).resourceType;
+  return ({ object: "object", location: "location",
+            mobile_person: "foot officer", mobile_vehicle: "vehicle" }[t])
+         || d.category || "—";
+};
 
 function lastSeen(dev) {
   if (!dev.lastUpdate) return "never reported";
@@ -541,6 +733,25 @@ async function tick() {
     if (follow && selected === dev.id) map.panTo(ll, { animate:true });
   }
 
+  // Assigned patrol beats, drawn as amber dashed lines so an operator can see
+  // at a glance which unit is working which object.
+  const wanted = new Set();
+  for (const dev of devices) {
+    const a = dev.attributes || {};
+    if (!a.patrolPath) continue;
+    let path;
+    try { path = JSON.parse(a.patrolPath); } catch (e) { continue; }
+    if (!Array.isArray(path) || path.length < 2) continue;
+    wanted.add(dev.uniqueId);
+    if (beats[dev.uniqueId]) beats[dev.uniqueId].setLatLngs(path);
+    else beats[dev.uniqueId] = L.polyline(path, {
+      color: "#f59e0b", weight: 3, opacity: .75, dashArray: "7,7",
+      interactive: false }).addTo(map);
+  }
+  for (const id of Object.keys(beats)) {
+    if (!wanted.has(id)) { map.removeLayer(beats[id]); delete beats[id]; }
+  }
+
   // Frame the whole fleet once, instead of guessing a city-wide zoom. Padded
   // generously so the 44px badges and their name plates are never clipped.
   if (!framed) {
@@ -562,6 +773,12 @@ async function tick() {
     pendingUnit = null;
     if (hit) { selected = hit.id; follow = true; openDetail(hit.id); }
   }
+  if (pendingAssign) {
+    const want = String(pendingAssign).toLowerCase();
+    const hit = devices.find(d => d.uniqueId.toLowerCase() === want);
+    pendingAssign = null;
+    if (hit) { lastDevices = devices; lastPosById = posById; openAssign(hit.uniqueId); }
+  }
 
   renderList(devices, posById);
   renderDetail();          // keep the open sheet's speed/place/status live
@@ -569,10 +786,13 @@ async function tick() {
 }
 
 function renderList(devices, posById) {
-  const online = devices.filter(isOnline).length;
-  $("s-total").textContent   = devices.length;
+  // Objects and locations are not "units" that can go dark - count them apart
+  // so the no-signal figure stays a number an operator should react to.
+  const mobile = devices.filter(d => !isStatic(d));
+  const online = mobile.filter(isOnline).length;
+  $("s-total").textContent   = mobile.length;
   $("s-online").textContent  = online;
-  $("s-offline").textContent = devices.length - online;
+  $("s-offline").textContent = mobile.length - online;
 
   const shown = devices.filter(matches);
 
@@ -590,17 +810,29 @@ function renderList(devices, posById) {
          a number (101) or a type (moto).</div>`
     : shown.map(d => {
         const p = posById[d.id];
-        const online = isOnline(d);
+        const st = stateOf(d);
         const kmh = p ? (p.speed * 1.852).toFixed(0) : "–";      // knots → km/h
         const where = p ? `${p.latitude.toFixed(4)}, ${p.longitude.toFixed(4)}` : "no fix";
         // A live unit shows speed + position; a lost one shows how long it has
         // been silent - that is the number the control room actually reacts to.
-        const meta = online ? `${kmh} km/h · ${where}` : lastSeen(d);
+        // A static object just shows what it is.
+        // A dispatched unit shows its countdown instead of raw coordinates -
+        // that is what the control room is actually watching.
+        const obj = (d.attributes || {}).assignedObject;
+        const ds = obj ? dispatchState(d.uniqueId,
+                     lastDevices.find(x => x.uniqueId === obj)) : null;
+        const meta = ds
+            ? (ds.on ? `on scene · ${esc(obj)}`
+                     : `${fmtEta(ds.eta)} · ${fmtDist(ds.rest)} to ${esc(obj)}`)
+          : st === "static" ? `${typeLabel(d)} · ${where}`
+          : st === "online" ? `${kmh} km/h · ${where}`
+          : lastSeen(d);
         const area = areaOf(d);
         return `<div class="unit ${selected===d.id?"sel":""}" data-id="${d.id}">
-          <div class="dot ${online ? "online" : "offline"}"></div>
+          <div class="dot ${st === "online" ? "online"
+                          : st === "static" ? "obj" : "offline"}"></div>
           <div>
-            <div class="nm">${ICON[d.category]||ICON.default} ${hilite(d.name)}${
+            <div class="nm">${iconFor(d)} ${hilite(d.name)}${
               area ? `<span class="area">${hilite(area)}</span>` : ""}</div>
             <div class="meta">${hilite(d.uniqueId)} · ${meta}</div>
           </div></div>`;
@@ -613,14 +845,145 @@ function renderList(devices, posById) {
 // ---- unit detail sheet ----------------------------------------------------
 const attr = (d, k, dflt = "—") => ((d.attributes || {})[k] ?? dflt) || dflt;
 
+const ARRIVED_M = 60;   // must match the API
+
+const fmtDist = m => m == null ? "—"
+  : m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 2 : 1)} km`;
+
+/** "1 min 20 s" / "45 s" - a countdown an operator can read at a glance. */
+const fmtEta = s => {
+  if (s == null) return "—";
+  if (s <= 0) return "arrived";
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60), r = s % 60;
+  return r ? `${m} min ${r} s` : `${m} min`;
+};
+
+/** Is the dispatched unit there yet, and how far/long to go?
+    Mirrors the API's rule - near AND stopped - so panel and API agree. */
+function dispatchState(vehicleId, objectDev) {
+  const v = lastDevices.find(d => d.uniqueId === vehicleId);
+  if (!v || !objectDev) return { on: false, m: null, rest: null, eta: null };
+  const a = lastPosById[v.id], b = lastPosById[objectDev.id];
+  if (!a || !b) return { on: false, m: null, rest: null, eta: null };
+  const m = Math.round(haversineM(a.latitude, a.longitude,
+                                  b.latitude, b.longitude));
+  const kmh = a.speed * 1.852;
+  const on = m <= ARRIVED_M && kmh < 1;
+  // Remaining road, walked along the drawn route rather than straight-line.
+  const path = (() => { try {
+    return JSON.parse((v.attributes || {}).patrolPath || "null"); }
+    catch (e) { return null; } })();
+  const rest = on ? 0 : remainingAlong(a.latitude, a.longitude, path, m);
+  const eta = on ? 0 : (kmh >= 1 && rest != null
+                        ? Math.round(rest / (kmh * 1000 / 3600)) : null);
+  return { on, m, rest, eta };
+}
+
+/** Metres left along the polyline; falls back to straight-line. */
+function remainingAlong(lat, lng, path, fallback) {
+  if (!Array.isArray(path) || path.length < 2) return fallback;
+  const kx = 111320 * Math.cos(lat * Math.PI / 180), ky = 110574;
+  const px = lng * kx, py = lat * ky;
+  const seg = [];
+  for (let i = 0; i < path.length - 1; i++) {
+    const ax = path[i][1] * kx, ay = path[i][0] * ky;
+    const bx = path[i+1][1] * kx, by = path[i+1][0] * ky;
+    seg.push([ax, ay, bx, by, Math.hypot(bx - ax, by - ay)]);
+  }
+  const tail = new Array(seg.length + 1).fill(0);
+  for (let i = seg.length - 1; i >= 0; i--) tail[i] = tail[i+1] + seg[i][4];
+  let best = null, rest = fallback;
+  seg.forEach(([ax, ay, bx, by, ln], i) => {
+    if (!ln) return;
+    const t = Math.max(0, Math.min(1,
+      ((px-ax)*(bx-ax) + (py-ay)*(by-ay)) / (ln*ln)));
+    const qx = ax + t*(bx-ax), qy = ay + t*(by-ay);
+    const d2 = (px-qx)**2 + (py-qy)**2;
+    if (best === null || d2 < best) { best = d2; rest = Math.round((1-t)*ln + tail[i+1]); }
+  });
+  return rest;
+}
+
+/** The assignment section of a detail sheet - shown from both sides. */
+function assignBlock(dev) {
+  const a = dev.attributes || {};
+  const isObject = a.resourceType === "object" || a.static;
+  const path = (() => { try { return JSON.parse(a.patrolPath || "null"); }
+                        catch (e) { return null; } })();
+
+  if (isObject) {
+    const veh = a.assignedVehicle;
+    if (!veh) {
+      return `<div class="dsec">Patrol</div>
+        <div class="drow"><span class="k">Assigned</span>
+          <span class="v" style="color:var(--muted)">nobody yet</span></div>
+        <div class="dacts"><button class="dbtn primary" id="d-assign"
+          >&#127919; Assign a patrol unit</button></div>`;
+    }
+    const v = lastDevices.find(d => d.uniqueId === veh);
+    const st = dispatchState(veh, dev);
+    return `<div class="dsec">Patrol</div>
+      <div class="drow"><span class="k">Assigned</span>
+        <span class="v big">${esc(v ? v.name : veh)}</span></div>
+      <div class="drow"><span class="k">Status</span><span class="v">
+        <span class="badge2 ${st.on ? "live" : "cs"}">${
+          st.on ? "On scene" : "En route"}</span></span></div>
+      ${st.on ? "" : `
+      <div class="dgrid" style="padding:6px 0 2px">
+        <div><b style="color:var(--accent)">${fmtEta(st.eta)}</b><span>eta</span></div>
+        <div><b>${fmtDist(st.rest)}</b><span>to go</span></div>
+      </div>`}
+      <div class="drow"><span class="k">Since</span>
+        <span class="v">${esc(a.assignedAt || "—")}</span></div>
+      <div class="dacts">
+        <button class="dbtn primary" id="d-resolve">&#10004; Case resolved —
+          release unit</button>
+        <button class="dbtn" id="d-goto" data-id="${esc(veh)}">Show the unit</button>
+        <button class="dbtn" id="d-assign">Redraw route</button>
+      </div>`;
+  }
+
+  if (a.assignedObject) {
+    const o = lastDevices.find(d => d.uniqueId === a.assignedObject);
+    let km = 0;
+    if (path) for (let i = 1; i < path.length; i++)
+      km += haversineM(path[i-1][0], path[i-1][1], path[i][0], path[i][1]) / 1000;
+    const st = dispatchState(dev.uniqueId, o);
+    return `<div class="dsec">Assignment</div>
+      <div class="drow"><span class="k">Dispatched to</span>
+        <span class="v big">${esc(o ? o.name : a.assignedObject)}</span></div>
+      <div class="drow"><span class="k">Status</span><span class="v">
+        <span class="badge2 ${st.on ? "live" : "cs"}">${
+          st.on ? "On scene — holding" : "En route"}</span></span></div>
+      ${st.on ? "" : `
+      <div class="dgrid" style="padding:6px 0 2px">
+        <div><b style="color:var(--accent)">${fmtEta(st.eta)}</b><span>eta</span></div>
+        <div><b>${fmtDist(st.rest)}</b><span>to go</span></div>
+        <div><b>${fmtDist(st.m)}</b><span>direct</span></div>
+      </div>`}
+      <div class="drow"><span class="k">Route</span>
+        <span class="v">${path ? `${path.length} points · ${km.toFixed(2)} km`
+                                : "direct"}</span></div>
+      <div class="dacts">
+        <button class="dbtn primary" id="d-resolve">&#10004; Case resolved —
+          resume patrol</button>
+        <button class="dbtn" id="d-goto" data-id="${esc(a.assignedObject)}"
+          >Show the object</button>
+      </div>`;
+  }
+  return "";
+}
+
 function renderDetail() {
   if (detailFor == null) return;
   const dev = lastDevices.find(d => d.id === detailFor);
   if (!dev) return;
   const p = lastPosById[dev.id];
-  const online = isOnline(dev);
+  const st = stateOf(dev);
+  const online = st === "online";
   const kmh = p ? Math.round(p.speed * 1.852) : 0;          // knots -> km/h
-  const icon = ICON[dev.category] || ICON.default;
+  const icon = iconFor(dev);
   const phone = dev.phone || "";
   const tel = phone.replace(/[^\d+]/g, "");
 
@@ -632,13 +995,15 @@ function renderDetail() {
         <span class="nm">${esc(dev.name)}</span>
       </div>
       <div class="dcall">
-        <span class="badge2 ${online ? "live" : "dead"}">${
-          online ? "On duty" : "No signal"}</span>
+        <span class="badge2 ${st === "online" ? "live"
+                            : st === "static" ? "obj" : "dead"}">${
+          st === "online" ? "On duty" : st === "static" ? typeLabel(dev) : "No signal"}</span>
         <span class="badge2 cs">${esc(attr(dev, "callsign", dev.uniqueId))}</span>
         <span class="badge2 ar">${esc(attr(dev, "area", ""))}</span>
       </div>
     </div>
 
+    ${st === "static" ? "" : `
     <div class="dgrid">
       <div><b style="color:${online ? "var(--online)" : "var(--offline)"}">${
         online ? kmh : "—"}</b><span>km/h</span></div>
@@ -654,17 +1019,22 @@ function renderDetail() {
     <div class="drow"><span class="k">Station</span><span class="v">${
       esc(attr(dev, "station"))}</span></div>
     <div class="drow"><span class="k">Shift</span><span class="v">${
-      esc(attr(dev, "shift"))}</span></div>
+      esc(attr(dev, "shift"))}</span></div>`}
 
-    <div class="dsec">Resource</div>
-    <div class="drow"><span class="k">Unit ID</span><span class="v">${
-      esc(dev.uniqueId)}</span></div>
+    <div class="dsec">${st === "static" ? "Object" : "Resource"}</div>
+    <div class="drow"><span class="k">${st === "static" ? "Object ID" : "Unit ID"}</span>
+      <span class="v">${esc(dev.uniqueId)}</span></div>
     <div class="drow"><span class="k">Type</span><span class="v">${
-      esc(dev.category || "—")}</span></div>
+      esc(typeLabel(dev))}</span></div>
+    ${st === "static" ? `
+    <div class="drow"><span class="k">Category</span><span class="v">${
+      esc(attr(dev, "category"))}</span></div>
+    ${attr(dev, "note", "") !== "—" ? `<div class="drow"><span class="k">Note</span>
+      <span class="v">${esc(attr(dev, "note"))}</span></div>` : ""}` : `
     <div class="drow"><span class="k">Vehicle</span><span class="v">${
       esc(dev.model || "—")}</span></div>
     <div class="drow"><span class="k">Registration</span><span class="v">${
-      esc(attr(dev, "plate"))}</span></div>
+      esc(attr(dev, "plate"))}</span></div>`}
 
     <div class="dsec">Location</div>
     <div class="drow"><span class="k">Place</span><span class="v">${
@@ -674,13 +1044,33 @@ function renderDetail() {
     <div class="drow"><span class="k">Coordinates</span><span class="v" id="dcoord">${
       p ? `${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)}` : "—"}</span></div>
     <div class="drow"><span class="k">Last fix</span><span class="v">${
-      online ? "live · updates every 2 s" : esc(lastSeen(dev))}</span></div>
+      st === "online" ? "live · updates every 2 s"
+      : st === "static" ? "fixed point — does not report"
+      : esc(lastSeen(dev))}</span></div>
+
+    ${assignBlock(dev)}
 
     <div class="dacts">
       <button class="dbtn primary" id="dcenter">Centre on map</button>
       ${phone ? `<a class="dbtn" href="tel:${esc(tel)}">Call in-charge</a>` : ""}
       <button class="dbtn" id="dcopy">Copy coordinates</button>
     </div>`;
+
+  const ab = $("d-assign");
+  if (ab) ab.onclick = () => openAssign(dev.uniqueId);
+  const ub = $("d-unassign");
+  if (ub) ub.onclick = () => unassign(attr(dev, "assignedObject", null)
+                                      || dev.uniqueId);
+  const rb = $("d-resolve");
+  if (rb) rb.onclick = () => {
+    rb.disabled = true; rb.textContent = "Releasing…";
+    resolveCase(attr(dev, "assignedObject", null) || dev.uniqueId);
+  };
+  const gb = $("d-goto");
+  if (gb) gb.onclick = () => {
+    const other = lastDevices.find(d => d.uniqueId === gb.dataset.id);
+    if (other) { selected = other.id; openDetail(other.id); }
+  };
 
   $("dback").onclick = closeDetail;
   const c = $("dcenter");
@@ -695,6 +1085,182 @@ function renderDetail() {
     cp.textContent = "Copied";
     setTimeout(() => { cp.textContent = "Copy coordinates"; }, 1200);
   };
+}
+
+// ---- assign a patrol vehicle to an object, along a drawn line -------------
+let assignFor = null;      // object id we are assigning a patrol to
+let drawPts = [];          // the line being drawn
+let drawLine = null, drawDots = [];
+
+function renderAssign() {
+  const dev = lastDevices.find(d => d.uniqueId === assignFor);
+  if (!dev) return;
+  const vehicles = lastDevices.filter(d => {
+    const t = (d.attributes || {}).resourceType;
+    return t === "mobile_vehicle" || t === "mobile_person"
+        || (!t && d.category !== "default");
+  });
+  $("detail").innerHTML = `
+    <div class="dhead">
+      <div class="dtop">
+        <button class="back" id="aback" title="Back">&#10094;</button>
+        <span class="ic">&#127919;</span>
+        <span class="nm">Assign patrol</span>
+      </div>
+      <div class="dcall"><span class="badge2 cs">${esc(dev.name)}</span></div>
+    </div>
+
+    <div class="dsec">1 &middot; Which unit patrols it?</div>
+    <div class="afield">
+      <select id="as-veh">${vehicles.map(v =>
+        `<option value="${esc(v.uniqueId)}">${iconFor(v)} ${esc(v.name)}</option>`
+      ).join("") || `<option value="">No mobile units available</option>`}</select>
+    </div>
+
+    <div class="dsec">2 &middot; How should it patrol?</div>
+
+    <div class="dacts" style="padding-top:2px">
+      <button class="dbtn" id="as-straight">&#8594; Straight beat to the object
+        <span style="display:block;font-weight:400;font-size:10.5px;color:var(--muted)"
+          >no drawing needed</span></button>
+    </div>
+
+    <div class="drawcall" id="as-call">
+      <b>&#9998; Now click on the map</b>
+      Tap along the road to lay the route, finishing at the object. Two points
+      is the minimum. The unit drives it <b style="display:inline">once</b>,
+      then holds on scene until the case is resolved.
+    </div>
+    <div class="achips">
+      <span class="achip" id="as-undo">Undo last point</span>
+      <span class="achip" id="as-clear">Clear</span>
+      <span class="achip" id="as-toobj">Add the object as the last point</span>
+    </div>
+    <div class="drow"><span class="k">Points</span>
+      <span class="v big" id="as-count">0</span></div>
+    <div class="drow"><span class="k">Length</span>
+      <span class="v" id="as-len">&mdash;</span></div>
+    <div class="aerr" id="as-err"></div>
+    <div class="dacts">
+      <button class="dbtn primary" id="as-save" disabled>Save assignment</button>
+      <button class="dbtn" id="as-cancel">Cancel</button>
+    </div>`;
+
+  $("aback").onclick = $("as-cancel").onclick = closeAssign;
+  $("as-undo").onclick = () => { drawPts.pop(); redrawLine(); };
+  $("as-clear").onclick = () => { drawPts = []; redrawLine(); };
+  $("as-toobj").onclick = () => {
+    const p = lastPosById[dev.id];
+    if (p) { drawPts.push([p.latitude, p.longitude]); redrawLine(); }
+  };
+  // One-click escape hatch: the API runs a straight beat between the unit and
+  // the object when no path is sent. Nobody should be forced to draw.
+  $("as-straight").onclick = () => saveAssignment(true);
+  $("as-save").onclick = () => saveAssignment(false);
+  document.getElementById("map").classList.add("drawing");
+  redrawLine();
+}
+
+function redrawLine() {
+  if (drawLine) { map.removeLayer(drawLine); drawLine = null; }
+  for (const d of drawDots) map.removeLayer(d);
+  drawDots = [];
+  if (drawPts.length) {
+    drawLine = L.polyline(drawPts, { color: "#f59e0b", weight: 4, opacity: .95,
+                                     dashArray: "8,6" }).addTo(map);
+    drawPts.forEach((p, i) => drawDots.push(
+      L.circleMarker(p, { radius: 5, color: "#f59e0b", fillColor: "#fff7e6",
+                          fillOpacity: 1, weight: 2 })
+        .bindTooltip(String(i + 1), { permanent: false }).addTo(map)));
+  }
+  const c = $("as-count");
+  if (c) {
+    c.textContent = drawPts.length;
+    let km = 0;
+    for (let i = 1; i < drawPts.length; i++)
+      km += haversineM(drawPts[i-1][0], drawPts[i-1][1],
+                       drawPts[i][0], drawPts[i][1]) / 1000;
+    $("as-len").textContent = km ? `${km.toFixed(2)} km each way` : "—";
+    // Say what the button is waiting for. A dead-looking "Save assignment"
+    // with no explanation reads as a broken screen.
+    const need = 2 - drawPts.length;
+    const save = $("as-save");
+    save.disabled = need > 0;
+    save.textContent = need > 0
+      ? `Click ${need} more point${need > 1 ? "s" : ""} on the map`
+      : "Save assignment";
+    const call = $("as-call");
+    if (call) call.classList.toggle("done", need <= 0);
+  }
+}
+
+function openAssign(objectId) {
+  assignFor = objectId;
+  drawPts = [];
+  detailFor = null;
+  document.body.classList.add("detail");
+  renderAssign();
+}
+
+function closeAssign() {
+  assignFor = null; drawPts = [];
+  redrawLine();
+  document.getElementById("map").classList.remove("drawing");
+  document.body.classList.remove("detail");
+  refresh();
+}
+
+async function saveAssignment(straight) {
+  const vid = $("as-veh").value;
+  if (!vid) return;
+  const btn = straight ? $("as-straight") : $("as-save");
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    // Omitting `path` tells the API to run a straight beat from the unit to
+    // the object.
+    const body = straight ? { vehicleId: vid } : { vehicleId: vid, path: drawPts };
+    const r = await fetch(`/api/resources/${encodeURIComponent(assignFor)}/assign`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      $("as-err").textContent = j.error || "Could not assign.";
+      $("as-err").style.display = "block";
+      btn.disabled = false;
+      redrawLine();
+      if (straight) btn.textContent = "→ Straight beat to the object";
+      return;
+    }
+    const obj = assignFor;
+    closeAssign();
+    await tick();
+    const dev = lastDevices.find(d => d.uniqueId === obj);
+    if (dev) openDetail(dev.id);
+  } catch (e) {
+    $("as-err").textContent = "Could not save: " + e.message;
+    $("as-err").style.display = "block";
+    btn.disabled = false;
+    redrawLine();
+  }
+}
+
+async function unassign(objectId) {
+  await fetch(`/api/resources/${encodeURIComponent(objectId)}/assign`,
+              { method: "DELETE" });
+  await tick();
+  const dev = lastDevices.find(d => d.uniqueId === objectId);
+  if (dev) openDetail(dev.id);
+}
+
+/** Case closed: release the unit, which resumes its own patrol. */
+async function resolveCase(objectId) {
+  await fetch(`/api/resources/${encodeURIComponent(objectId)}/resolve`,
+              { method: "POST", headers: { "Content-Type": "application/json" },
+                body: "{}" });
+  await tick();
+  const dev = lastDevices.find(d => d.uniqueId === objectId);
+  if (dev) openDetail(dev.id);
 }
 
 function openDetail(id) {
@@ -735,13 +1301,431 @@ $("collapse").onclick = () => setPanel(false);
 $("expand").onclick   = () => setPanel(true);
 
 document.addEventListener("keydown", e => {
-  if (e.target === searchBox) return;
+  if (e.target === searchBox || e.target.tagName === "INPUT"
+      || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT") return;
   if (e.key === "b" || e.key === "B") setPanel(!panelOpen());
+  if (e.key === "a" || e.key === "A") {
+    document.body.classList.contains("adding") ? closeAdd() : openAdd();
+  }
+  if (e.key === "Escape" && document.body.classList.contains("adding")) closeAdd();
 });
 
 try {
   if (localStorage.getItem("panelOpen") === "0") document.body.classList.add("collapsed");
 } catch (e) { /* ignore */ }
+
+// ===========================================================================
+// ADD RESOURCE  (spec section 6)
+// The three location modes all write into one `picked` object - that single
+// shape is the whole point of the flow, so there is exactly one place where a
+// location is recorded and one place where it is rendered.
+// ===========================================================================
+let picked = null;          // {lat,lng,division,district,upazila,source,raw,approx}
+let addType = "mobile_vehicle";
+let addMode = "map";
+let pinMarker = null;
+let geoTree = null;
+
+const FIELDS = {
+  mobile_vehicle: [
+    ["label", "Callsign", "text", "e.g. ALPHA-201", true],
+    ["vehicleType", "Vehicle type", "select", ["Patrol car", "Motorcycle", "Van", "APC"]],
+    ["registration", "Registration no.", "text", "DHAKA METRO-GA-11-0000"],
+    ["driver", "Driver / in-charge", "text", "e.g. SI Rafiqul Islam"],
+    ["mobile", "Mobile number", "tel", "+8801700000000"],
+  ],
+  mobile_person: [
+    ["label", "Callsign", "text", "e.g. CHARLIE-401", true],
+    ["personName", "Name", "text", "e.g. ASI Selina Akter"],
+    ["rank", "Rank", "text", "e.g. ASI"],
+    ["badge", "Badge / ID", "text", "e.g. BD-40199"],
+    ["mobile", "Mobile number", "tel", "+8801700000000"],
+  ],
+  location: [
+    ["label", "Place name", "text", "e.g. Kafrul Police Station", true],
+    ["category", "Category", "select", ["Station", "Checkpost", "Incident", "Other"]],
+  ],
+  // An object is a point on the map you assign a patrol to. Same static
+  // record as a location, but it can own an assignment and a patrol line.
+  object: [
+    ["label", "Object name", "text", "e.g. Secretariat Gate 3", true],
+    ["category", "Object type", "select",
+      ["Checkpost", "Building", "Installation", "Event", "Incident", "Other"]],
+    ["note", "Note", "text", "what needs watching here"],
+  ],
+};
+
+function renderAddFields() {
+  $("afields").innerHTML = FIELDS[addType].map(([k, lbl, kind, arg, req]) => {
+    const id = `af-${k}`;
+    if (kind === "select") {
+      return `<div class="afield"><label for="${id}">${lbl}</label>
+        <select id="${id}" data-k="${k}">${
+          arg.map(o => `<option>${o}</option>`).join("")}</select></div>`;
+    }
+    const mono = (k === "registration" || k === "mobile" || k === "badge") ? " mono" : "";
+    return `<div class="afield${mono}"><label for="${id}">${lbl}${
+      req ? " *" : ""}</label><input id="${id}" data-k="${k}" type="${kind}"
+      placeholder="${arg}" autocomplete="off"></div>`;
+  }).join("");
+  $("afields").oninput = updateSaveState;
+}
+
+// ---- the resolution strip (spec 6.3) --------------------------------------
+function renderStrip() {
+  const strip = $("strip"), crumb = $("s-crumb");
+  if (!picked) {
+    strip.classList.add("empty");
+    $("s-coord").textContent = "No location yet. Pick, paste, or browse.";
+    crumb.textContent = ""; $("s-from").textContent = "";
+    return updateSaveState();
+  }
+  strip.classList.remove("empty");
+  $("s-coord").textContent =
+    `${picked.lat.toFixed(6)}, ${picked.lng.toFixed(6)}`;
+  const parts = [picked.division, picked.district, picked.upazila].filter(Boolean);
+  const was = crumb.textContent;
+  crumb.innerHTML = parts.length
+    ? parts.join('<span class="sep">›</span>')
+      + (picked.approx ? '<span class="approx">approx</span>' : "")
+    : '<span style="color:var(--muted)">area not resolved</span>';
+  if (crumb.textContent !== was) {              // animate only on change
+    crumb.classList.remove("fill");
+    void crumb.offsetWidth;
+    crumb.classList.add("fill");
+  }
+  const FROM = { map_pin: "pin dropped on the map",
+                 paste: "pasted " + (picked.rawKind || "location"),
+                 admin_browse: "browsed by area" };
+  $("s-from").textContent = "resolved from: " + (FROM[picked.source] || picked.source);
+  updateSaveState();
+}
+
+function updateSaveState() {
+  const labelEl = document.getElementById("af-label");
+  const hasLabel = labelEl && labelEl.value.trim().length > 0;
+  $("asave").disabled = !(picked && hasLabel);
+}
+
+/** Ask the backend for the admin names of a coordinate (spec 8.2). */
+async function resolveArea(lat, lng, source, extra = {}) {
+  picked = { lat, lng, source, approx: true, ...extra };
+  renderStrip();
+  try {
+    const r = await fetch("/api/geo/resolve", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ lat, lng }),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      // Out of Bangladesh (422) or otherwise unusable: drop the point so Save
+      // goes back to disabled instead of failing later at POST time.
+      picked = null;
+      renderStrip();
+      showAddError(j.error || "Could not resolve that point.");
+      return;
+    }
+    showAddError(null);
+    Object.assign(picked, {
+      division: j.division, district: j.district, upazila: j.upazila, approx: true });
+    renderStrip();
+  } catch (e) { showAddError("Could not reach the resolver: " + e.message); }
+}
+
+function showAddError(msg) {
+  const el = $("aerr");
+  if (!msg) { el.style.display = "none"; return; }
+  el.textContent = msg; el.style.display = "block";
+}
+
+// ---- mode 1: pick on map --------------------------------------------------
+function dropPin(latlng) {
+  if (pinMarker) { pinMarker.setLatLng(latlng); }
+  else {
+    pinMarker = L.marker(latlng, {
+      draggable: true, zIndexOffset: 2000,
+      icon: L.divIcon({ className: "", iconSize: [0, 0], html:
+        `<div class="pin"><div class="badge" style="border-color:#f59e0b;
+           background:#fff7e6">📍</div></div>` }),
+    }).addTo(map);
+    pinMarker.on("dragend", () => {
+      const p = pinMarker.getLatLng();
+      resolveArea(p.lat, p.lng, "map_pin");     // spec 7.3: dragging re-resolves
+    });
+  }
+  resolveArea(latlng.lat, latlng.lng, "map_pin");
+}
+
+function onMapClickAdd(e) {
+  // Drawing a patrol line takes priority over dropping an add-resource pin.
+  if (assignFor) {
+    drawPts.push([e.latlng.lat, e.latlng.lng]);
+    redrawLine();
+    return;
+  }
+  if (!document.body.classList.contains("adding") || addMode !== "map") return;
+  dropPin(e.latlng);
+}
+
+// ---- mode renderers -------------------------------------------------------
+function renderMode() {
+  const el = $("amode");
+  if (addMode === "map") {
+    // Browsers only expose geolocation on a secure origin (HTTPS, or
+    // localhost). Over plain HTTP the API exists but always errors, so say so
+    // up front instead of letting Chrome's raw message surface on click.
+    const canLocate = window.isSecureContext && !!navigator.geolocation;
+    el.innerHTML = `<div class="ahint">Click anywhere on the map to drop a pin,
+      then drag it to fine-tune.</div>
+      <div class="achips">
+        <span class="achip" id="a-geoloc"${canLocate ? "" :
+          ' style="opacity:.5" title="Needs HTTPS"'}>Use my current location</span>
+      </div>
+      ${canLocate ? "" : `<div class="ahint" style="color:#8ea3bd">
+        &#9432; <b>Current location needs HTTPS.</b> This page is served over
+        plain HTTP, and browsers block geolocation on insecure origins. Clicking
+        the map works exactly the same &mdash; or see
+        <code>scripts/make-cert.sh</code> to serve the dashboard over HTTPS.
+      </div>`}`;
+    const g = $("a-geoloc");
+    if (g) g.onclick = () => {
+      if (!canLocate) {
+        return showAddError("Your browser only allows 'current location' on a "
+          + "secure (HTTPS) page — this one is plain HTTP. Click the map to "
+          + "place the pin instead.");
+      }
+      showAddError("Getting your location…");
+      navigator.geolocation.getCurrentPosition(
+        p => { showAddError(null);
+               const ll = L.latLng(p.coords.latitude, p.coords.longitude);
+               map.setView(ll, 15); dropPin(ll); },
+        err => showAddError("Couldn't get your location: " + err.message),
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 });
+    };
+  } else if (addMode === "paste") {
+    el.innerHTML = `<div class="afield">
+        <textarea id="a-paste"
+          placeholder="Paste a WhatsApp location, a map link, or coordinates"></textarea>
+      </div>
+      <div class="achips">
+        <span class="achip" data-s="23.7935, 90.3803">Try coordinates</span>
+        <span class="achip" data-s="23°47'36&quot;N 90°22'49&quot;E">Try DMS</span>
+        <span class="achip" data-s="https://www.google.com/maps/@23.7935,90.3803,15z">Try a Maps link</span>
+      </div>`;
+    const ta = $("a-paste");
+    let t = null;
+    ta.oninput = () => { clearTimeout(t); t = setTimeout(() => doParse(ta.value), 300); };
+    ta.onpaste = () => setTimeout(() => doParse(ta.value), 0);
+    for (const c of el.querySelectorAll(".achip"))
+      c.onclick = () => { ta.value = c.dataset.s; doParse(ta.value); };
+  } else {
+    el.innerHTML = `
+      <div class="afield"><label for="a-div">Division</label>
+        <select id="a-div"><option value="">Select division…</option></select></div>
+      <div class="afield"><label for="a-dis">Zilla (district)</label>
+        <select id="a-dis" disabled><option value="">Select division first</option></select></div>
+      <div class="afield"><label for="a-upa">Upazilla / Thana</label>
+        <select id="a-upa" disabled><option value="">Select district first</option></select></div>
+      <div class="ahint" id="a-partial"></div>`;
+    initBrowse();
+  }
+}
+
+// ---- mode 2: paste (spec 7.2 / 7.4) ---------------------------------------
+async function doParse(text) {
+  if (!text.trim()) { showAddError(null); return; }
+  try {
+    const r = await fetch("/api/geo/parse", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    const j = await r.json();
+    if (j.shortLink) {
+      // Spec 7.4 - but we have a backend now, so offer to expand it.
+      showAddError("Short links need a server to expand them. Expanding…");
+      const e = await fetch("/api/geo/expand", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: j.shortLink }),
+      });
+      const ej = await e.json();
+      if (!e.ok) return showAddError(ej.error || "Couldn't expand that short link.");
+      showAddError(null);
+      picked = { lat: ej.lat, lng: ej.lng, source: "paste", approx: true,
+                 raw: text, rawKind: "short link",
+                 division: ej.division, district: ej.district, upazila: ej.upazila };
+      return renderStrip();
+    }
+    if (!r.ok) { picked = null; renderStrip(); return showAddError(j.error); }
+    showAddError(null);
+    const KIND = { decimal_pair: "coordinates", decimal_hemisphere: "coordinates",
+                   dms: "DMS coordinates", geo_uri: "geo: URI",
+                   maps_url_query: "Google Maps link", maps_url_at: "Google Maps link",
+                   maps_url_3d4d: "Google Maps link" };
+    picked = { lat: j.lat, lng: j.lng, source: "paste", approx: true, raw: text,
+               rawKind: KIND[j.pattern] || "location",
+               division: j.division, district: j.district, upazila: j.upazila };
+    renderStrip();
+  } catch (e) { showAddError("Could not reach the parser: " + e.message); }
+}
+
+// ---- mode 3: browse by area (spec 7.3) ------------------------------------
+async function initBrowse() {
+  if (!geoTree) {
+    try { geoTree = await fetch("/api/geo/tree").then(r => r.json()); }
+    catch (e) { return showAddError("Could not load area data: " + e.message); }
+  }
+  const dv = $("a-div"), ds = $("a-dis"), up = $("a-upa");
+  const opt = r => `<option value="${r.id}" data-lat="${r.lat}" data-lng="${r.lng}"
+    >${r.bn} / ${r.en}</option>`;
+  dv.innerHTML = `<option value="">Select division…</option>`
+                 + geoTree.divisions.map(opt).join("");
+
+  const fly = (sel, zoom) => {
+    const o = sel.selectedOptions[0];
+    if (!o || !o.value) return null;
+    const lat = +o.dataset.lat, lng = +o.dataset.lng;
+    map.setView([lat, lng], zoom);
+    dropPinSilently(lat, lng);
+    return { lat, lng, name: o.textContent.split(" / ")[1].trim() };
+  };
+
+  dv.onchange = () => {
+    const r = fly(dv, 9);
+    ds.disabled = !r; up.disabled = true;
+    up.innerHTML = `<option value="">Select district first</option>`;
+    ds.innerHTML = `<option value="">Select district…</option>`
+      + geoTree.districts.filter(d => d.division_id === dv.value).map(opt).join("");
+    $("a-partial").textContent = "";
+    if (r) setBrowsed(r.lat, r.lng, r.name, null, null);
+  };
+  ds.onchange = () => {
+    const r = fly(ds, 11);
+    const ups = geoTree.upazilas.filter(u => u.district_id === ds.value);
+    up.disabled = ups.length === 0;
+    up.innerHTML = ups.length
+      ? `<option value="">Select upazilla…</option>` + ups.map(opt).join("")
+      : `<option value="">No upazilla data</option>`;
+    $("a-partial").textContent = ups.length ? "" : geoTree.partialNote;
+    if (r) setBrowsed(r.lat, r.lng, divName(), r.name, null);
+  };
+  up.onchange = () => {
+    const r = fly(up, 13);
+    if (r) setBrowsed(r.lat, r.lng, divName(), disName(), r.name);
+  };
+  const divName = () => dv.selectedOptions[0]?.textContent.split(" / ")[1]?.trim() || null;
+  const disName = () => ds.selectedOptions[0]?.textContent.split(" / ")[1]?.trim() || null;
+}
+
+/** Browse told us the names outright - no reverse lookup, so no `approx`. */
+function setBrowsed(lat, lng, division, district, upazila) {
+  picked = { lat, lng, division, district, upazila,
+             source: "admin_browse", approx: false };
+  showAddError(null);
+  renderStrip();
+}
+
+function dropPinSilently(lat, lng) {
+  const ll = L.latLng(lat, lng);
+  if (pinMarker) pinMarker.setLatLng(ll);
+  else {
+    pinMarker = L.marker(ll, { draggable: true, zIndexOffset: 2000,
+      icon: L.divIcon({ className: "", iconSize: [0, 0], html:
+        `<div class="pin"><div class="badge" style="border-color:#f59e0b;
+           background:#fff7e6">📍</div></div>` }) }).addTo(map);
+    pinMarker.on("dragend", () => {
+      const p = pinMarker.getLatLng();
+      resolveArea(p.lat, p.lng, "map_pin");
+    });
+  }
+}
+
+// ---- open / close / save --------------------------------------------------
+function openAdd() {
+  document.body.classList.add("adding");
+  document.body.classList.remove("detail");
+  detailFor = null;
+  setPanel(true);
+  picked = null;
+  showAddError(null);
+  renderAddFields();
+  renderMode();
+  renderStrip();
+  $("addsheet").scrollTop = 0;
+}
+
+function closeAdd() {
+  document.body.classList.remove("adding");
+  if (pinMarker) { map.removeLayer(pinMarker); pinMarker = null; }
+  picked = null;
+  refresh();
+}
+
+async function saveResource() {
+  if (!picked) return;
+  const meta = {};
+  for (const el of $("afields").querySelectorAll("[data-k]")) {
+    if (el.dataset.k !== "label" && el.value.trim()) meta[el.dataset.k] = el.value.trim();
+  }
+  const label = document.getElementById("af-label").value.trim();
+  const body = {
+    type: addType, label, meta,
+    location: {
+      lat: picked.lat, lng: picked.lng, source: picked.source,
+      ...(picked.raw ? { raw: picked.raw } : {}),
+      ...(picked.source === "admin_browse"
+        ? { division: picked.division, district: picked.district, upazila: picked.upazila }
+        : {}),
+    },
+  };
+  const btn = $("asave");
+  btn.disabled = true; btn.textContent = "Saving…";
+  try {
+    const r = await fetch("/api/resources", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const j = await r.json();
+    if (!r.ok) {
+      // 422 carries the spec's exact out-of-Bangladesh wording.
+      showAddError(j.error + (j.details ? " — " + j.details.join("; ") : ""));
+      btn.textContent = "Save resource"; btn.disabled = false;
+      return;
+    }
+    btn.textContent = "Saved";
+    const id = j.resource && j.resource.id;
+    closeAdd();
+    await tick();
+    if (id) {
+      const dev = lastDevices.find(d => d.uniqueId === id);
+      if (dev) { selected = dev.id; openDetail(dev.id); }
+    }
+  } catch (e) {
+    showAddError("Could not save: " + e.message);
+    btn.textContent = "Save resource"; btn.disabled = false;
+  }
+}
+
+$("addbtn").onclick = () => (document.body.classList.contains("adding") ? closeAdd() : openAdd());
+$("acancel").onclick = closeAdd;
+$("acancel2").onclick = closeAdd;
+$("asave").onclick = saveResource;
+map.on("click", onMapClickAdd);
+
+for (const el of document.querySelectorAll(".atype")) {
+  el.onclick = () => {
+    addType = el.dataset.t;
+    for (const o of document.querySelectorAll(".atype")) o.classList.toggle("on", o === el);
+    renderAddFields();
+    updateSaveState();
+  };
+}
+for (const el of document.querySelectorAll(".atab")) {
+  el.onclick = () => {
+    addMode = el.dataset.m;
+    for (const o of document.querySelectorAll(".atab")) o.classList.toggle("on", o === el);
+    renderMode();
+  };
+}
 
 // ---- search wiring --------------------------------------------------------
 const searchBox = $("search");
@@ -827,6 +1811,35 @@ document.addEventListener("keydown", e => {
   // ?unit=patrol-101 deep-links straight to one unit's detail sheet. Devices
   // are not loaded yet, so remember it and open after the first poll.
   pendingUnit = p.get("unit");
+
+  // ?assign=obj-001 opens the assign-a-patrol flow for that object.
+  const asg = p.get("assign");
+  if (asg) pendingAssign = asg;
+
+  // ?add=1 or ?add=mobile_person opens the Add-resource flow directly - lets
+  // the CRM link straight to "add a unit" instead of making the user hunt.
+  const add = p.get("add");
+  if (add) {
+    if (["location", "mobile_person", "mobile_vehicle"].includes(add)) addType = add;
+    setTimeout(() => {
+      openAdd();
+      for (const o of document.querySelectorAll(".atype"))
+        o.classList.toggle("on", o.dataset.t === addType);
+      renderAddFields();
+      // ?loc=23.79,90.38 pre-places the pin - lets the CRM open "add a
+      // resource at this incident" with the location already filled.
+      const loc = p.get("loc");
+      if (loc) {
+        const m = loc.match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
+        if (m) {
+          const lat = +m[1], lng = +m[2];
+          map.setView([lat, lng], 14);
+          dropPinSilently(lat, lng);
+          resolveArea(lat, lng, "map_pin");
+        }
+      }
+    }, 0);
+  }
 })();
 
 tick();

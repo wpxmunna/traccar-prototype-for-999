@@ -82,7 +82,7 @@
       "crew": 4,
       "category": "car",
       "speedKmh": 50,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.8687, 90.3993],
         [23.8759, 90.3795],
@@ -126,7 +126,7 @@
       "crew": 4,
       "category": "car",
       "speedKmh": 40,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.7936, 90.4043],
         [23.7784, 90.4048],
@@ -148,7 +148,7 @@
       "crew": 4,
       "category": "car",
       "speedKmh": 35,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.7583, 90.3897],
         [23.7639, 90.3934],
@@ -192,7 +192,7 @@
       "crew": 4,
       "category": "car",
       "speedKmh": 45,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.7600, 90.4180],
         [23.7810, 90.4260],
@@ -259,7 +259,7 @@
       "crew": 1,
       "category": "motorcycle",
       "speedKmh": 30,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.7386, 90.3958],
         [23.7370, 90.4020],
@@ -281,7 +281,7 @@
       "crew": 1,
       "category": "motorcycle",
       "speedKmh": 28,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.7180, 90.4160],
         [23.7110, 90.4185],
@@ -303,7 +303,7 @@
       "crew": 1,
       "category": "motorcycle",
       "speedKmh": 35,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.8280, 90.3650],
         [23.8250, 90.3620],
@@ -392,7 +392,7 @@
       "crew": 2,
       "category": "person",
       "speedKmh": 4,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.7583, 90.3897],
         [23.7598, 90.3910],
@@ -414,7 +414,7 @@
       "crew": 3,
       "category": "person",
       "speedKmh": 4,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.7075, 90.4108],
         [23.7088, 90.4120],
@@ -436,7 +436,7 @@
       "crew": 2,
       "category": "person",
       "speedKmh": 5,
-      "enabled": true,
+      "enabled": false,
       "route": [
         [23.8070, 90.3685],
         [23.8085, 90.3700],
@@ -506,7 +506,7 @@
       "crew": 3,
       "category": "car",
       "speedKmh": 40,
-      "enabled": true,
+      "enabled": false,
       "signal": "lost",
       "route": [
         [23.7180, 90.4750],
@@ -529,7 +529,7 @@
       "crew": 2,
       "category": "person",
       "speedKmh": 4,
-      "enabled": true,
+      "enabled": false,
       "signal": "lost",
       "route": [
         [23.7220, 90.3720],

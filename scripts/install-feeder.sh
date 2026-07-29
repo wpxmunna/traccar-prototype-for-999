@@ -30,10 +30,20 @@ install -m 644 config/units.json "$DEST/units.json"
 
 # No password here: the OsmAnd ingest identifies units by their id and has no
 # authentication. Only seeding and the dashboard need the admin password.
-cat > "$ENV_DIR/traccar.env" <<EOF
-TRACCAR_INGEST=${INGEST}
-FEEDER_UNITS=${DEST}/units.json
-EOF
+# Resources added through the API get a generated patrol route written here by
+# resource_api.py; the feeder hot-reloads it. The feeder only ever reads it.
+DYNAMIC="${DEST}/dynamic-units.json"
+[ -f "$DYNAMIC" ] || echo '{"units": []}' > "$DYNAMIC"
+chmod 644 "$DYNAMIC"
+
+for kv in "TRACCAR_INGEST=${INGEST}" \
+          "FEEDER_UNITS=${DEST}/units.json" \
+          "FEEDER_DYNAMIC=${DYNAMIC}"; do
+  key="${kv%%=*}"
+  grep -q "^${key}=" "$ENV_DIR/traccar.env" 2>/dev/null \
+    && sed -i "s|^${key}=.*|${kv}|" "$ENV_DIR/traccar.env" \
+    || echo "$kv" >> "$ENV_DIR/traccar.env"
+done
 chmod 644 "$ENV_DIR/traccar.env"
 
 install -m 644 systemd/mobility-feeder.service "$UNIT"

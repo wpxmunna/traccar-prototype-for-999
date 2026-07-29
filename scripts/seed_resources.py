@@ -25,6 +25,10 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)),
                                 os.pardir, "feeder"))
 import feeder as feeder_mod  # noqa: E402  (route maths, so we agree with it)
 
+# When the demo fleet is considered to have been commissioned. A fixed date, not
+# "now", so re-seeding a fresh database reproduces identical records.
+SEEDED_AT = "2026-07-25T00:00:00+00:00"
+
 VALID_CATEGORIES = {
     "default", "animal", "bicycle", "boat", "bus", "car", "camper", "crane",
     "helicopter", "motorcycle", "offroad", "person", "pickup", "plane", "ship",
@@ -37,16 +41,26 @@ def main(argv=None):
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     add_common_args(ap)
     ap.add_argument("--dry-run", action="store_true", help="show what would change")
+    ap.add_argument("--prune", action="store_true",
+                    help="also DELETE devices for units marked enabled=false. "
+                         "Only ids listed in units.json are ever touched - "
+                         "resources added through the API are never pruned.")
     ap.add_argument("--ingest", default=None,
                     help="OsmAnd ingest URL, used to plant the last known "
                          "position of NO SIGNAL units (default $TRACCAR_INGEST)")
     args = ap.parse_args(argv)
 
     path, cfg = load_units_config(args.units)
-    specs = cfg.get("units", [])
+    all_specs = [s for s in cfg.get("units", []) if s.get("uniqueId")]
+    # units.json documents enabled=false as "ignored entirely (no device, no
+    # marker)" - so honour that here instead of creating a device that can
+    # never report and just clutters the list.
+    specs = [s for s in all_specs if s.get("enabled", True)]
+    disabled = [s for s in all_specs if not s.get("enabled", True)]
     if not specs:
-        sys.exit(f"{BAD} no units in {path}")
-    print(f"{INFO} {len(specs)} units defined in {path}")
+        sys.exit(f"{BAD} no enabled units in {path}")
+    print(f"{INFO} {len(specs)} enabled units in {path}"
+          + (f" ({len(disabled)} disabled)" if disabled else ""))
 
     for s in specs:
         cat = s.get("category", "default")
@@ -79,6 +93,15 @@ def main(argv=None):
                       if s.get(k) not in (None, "")}
         if area:
             want_attrs["area"] = area
+        # The resource API (spec section 4) requires addedAt on every resource.
+        # Stamp it once, the first time a device is seen, and never touch it
+        # again - re-running the seeder must not reset when a unit joined.
+        want_attrs["resourceType"] = ("mobile_person" if cat == "person"
+                                      else "mobile_vehicle")
+        # NB: read from `existing`, not `dev` - `dev` is assigned further down,
+        # so using it here would pick up the PREVIOUS unit's attributes.
+        prior_attrs = (existing.get(uid) or {}).get("attributes") or {}
+        want_attrs["addedAt"] = prior_attrs.get("addedAt") or SEEDED_AT
         dev = existing.get(uid)
         if dev is None:
             if args.dry_run:
@@ -118,7 +141,38 @@ def main(argv=None):
                 print(f"{OK} exists   id={dev['id']:<4} {uid:<14} {name}  [{area}]")
                 unchanged += 1
 
-    print(f"\n{INFO} created {created}, updated {updated}, unchanged {unchanged}")
+    # ---- retire units that were switched off in the config -----------------
+    # Only ever touches ids that appear in units.json with enabled=false.
+    # Devices added through the API are never in that file, so they can never
+    # be pruned by accident.
+    pruned = 0
+    if disabled:
+        names = ", ".join(s["uniqueId"] for s in disabled)
+        if not args.prune:
+            stale = [s["uniqueId"] for s in disabled if s["uniqueId"] in existing]
+            print(f"{INFO} {len(disabled)} units disabled in the config: {names}")
+            if stale:
+                print(f"{INFO} {len(stale)} of them still exist in Traccar. "
+                      f"Re-run with --prune to remove them.")
+        else:
+            for s in disabled:
+                dev = existing.get(s["uniqueId"])
+                if not dev:
+                    continue
+                if args.dry_run:
+                    print(f"{INFO} would remove {s['uniqueId']} (disabled)")
+                else:
+                    try:
+                        tc._request("DELETE", f"/api/devices/{dev['id']}")
+                        print(f"{OK} removed   id={dev['id']:<4} {s['uniqueId']:<14} "
+                              f"(disabled in config)")
+                    except TraccarError as e:
+                        print(f"{BAD} remove {s['uniqueId']}: {e}")
+                        continue
+                pruned += 1
+
+    print(f"\n{INFO} created {created}, updated {updated}, unchanged {unchanged}"
+          + (f", removed {pruned}" if pruned else ""))
 
     # ---- last known position for the deliberately dark units ---------------
     # These never appear in the feeder's stream. We plant one position each so

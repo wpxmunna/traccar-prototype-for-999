@@ -3,13 +3,16 @@
 .traccar.pw
 *.pw
 
-# local run artifacts
-.feeder.log
-.feeder.err
-.dashboard.log
-.dashboard.err
+# local run artifacts. A glob rather than a list - every service we add gets
+# its own .<name>.log / .err pair and they kept slipping into commits.
+.*.log
+.*.err
 __pycache__/
 *.pyc
+
+# self-signed TLS material from scripts/make-cert.sh
+*.crt
+*.key
 
 # stray runtime marker
 .feeder.pid

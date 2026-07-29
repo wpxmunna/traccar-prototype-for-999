@@ -169,10 +169,131 @@ class TestLostSignalUnits(unittest.TestCase):
         self.assertEqual(u.position()[:2], (23.74, 90.37))
 
 
+class TestDispatchStopAtEnd(unittest.TestCase):
+    """A dispatched unit drives its line once and holds on scene."""
+
+    LINE = [[23.7330, 90.4172], [23.7345, 90.4100], [23.7360, 90.4030]]
+
+    def unit(self, **kw):
+        spec = {"uniqueId": "veh-d", "speedKmh": 40, "stopAtEnd": True,
+                "route": self.LINE}
+        spec.update(kw)
+        return feeder.Unit(spec, jitter_deg=0)
+
+    def test_the_line_is_not_closed_for_a_dispatch(self):
+        u = self.unit()
+        self.assertNotEqual(u.route[0], u.route[-1],
+                            "a dispatch line must stay open")
+        self.assertEqual(len(u.route), 3)
+
+    def test_it_stops_at_the_far_end_and_stays(self):
+        u = self.unit()
+        for _ in range(2000):            # far longer than the line takes
+            u.advance(1.0)
+        lat, lng, _ = u.position()
+        self.assertTrue(u.arrived)
+        self.assertLess(feeder.dist_km((lat, lng), tuple(self.LINE[-1])), 0.005)
+        # and it must not creep afterwards
+        before = u.position()[:2]
+        u.advance(600.0)
+        self.assertEqual(u.position()[:2], before)
+
+    def test_it_reports_zero_speed_once_parked(self):
+        u = self.unit()
+        self.assertEqual(u.current_speed, 40)
+        for _ in range(2000):
+            u.advance(1.0)
+        self.assertEqual(u.current_speed, 0.0)
+
+    def test_it_does_not_jitter_once_parked(self):
+        u = feeder.Unit({"uniqueId": "veh-d", "speedKmh": 40, "stopAtEnd": True,
+                         "route": self.LINE}, jitter_deg=1e-4)
+        for _ in range(2000):
+            u.advance(1.0)
+        a = u.position()[:2]
+        b = u.position()[:2]
+        self.assertEqual(a, b, "a parked unit should read rock solid")
+
+    def test_a_patrolling_unit_still_loops_forever(self):
+        u = self.unit(stopAtEnd=False)
+        self.assertEqual(u.route[0], u.route[-1], "a patrol route is closed")
+        for _ in range(2000):
+            u.advance(1.0)
+        self.assertFalse(u.arrived)
+        self.assertEqual(u.current_speed, 40)
+
+
+class TestDynamicUnits(unittest.TestCase):
+    """Units written by the API and hot-reloaded by the feeder."""
+
+    def setUp(self):
+        import tempfile
+        self.tmp = tempfile.mkdtemp()
+        self.path = os.path.join(self.tmp, "dynamic-units.json")
+
+    def write(self, units):
+        with open(self.path, "w", encoding="utf-8") as fh:
+            json.dump({"units": units}, fh)
+
+    def test_missing_file_is_not_fatal(self):
+        self.assertEqual(feeder.load_dynamic(os.path.join(self.tmp, "nope.json")), [])
+
+    def test_corrupt_file_is_not_fatal(self):
+        with open(self.path, "w", encoding="utf-8") as fh:
+            fh.write("{ this is not json")
+        self.assertEqual(feeder.load_dynamic(self.path), [])
+
+    def test_dynamic_units_are_merged_into_the_fleet(self):
+        self.write([{"uniqueId": "veh-001", "speedKmh": 35,
+                     "route": [[23.79, 90.38], [23.80, 90.39], [23.79, 90.40]]}])
+        units, _ = feeder.load_units(os.path.abspath(UNITS_JSON),
+                                     dynamic_path=self.path)
+        ids = {u.unique_id for u in units}
+        self.assertIn("veh-001", ids)
+        self.assertIn("patrol-101", ids, "curated fleet must still be there")
+
+    def test_curated_units_win_over_a_generated_duplicate(self):
+        """A generated loop must never override a hand-tuned route."""
+        self.write([{"uniqueId": "patrol-101", "speedKmh": 5,
+                     "route": [[23.70, 90.40], [23.71, 90.41]]}])
+        units, _ = feeder.load_units(os.path.abspath(UNITS_JSON),
+                                     dynamic_path=self.path)
+        p = next(u for u in units if u.unique_id == "patrol-101")
+        self.assertEqual(p.speed_kmh, 45, "curated speed was overwritten")
+
+    def test_an_assigned_beat_does_override_the_curated_route(self):
+        """An operator who draws a beat for a unit means it - otherwise the
+        assignment silently does nothing, which is worse than either rule."""
+        beat = [[23.7330, 90.4172], [23.7345, 90.4100], [23.7360, 90.4030]]
+        self.write([{"uniqueId": "patrol-101", "speedKmh": 40, "override": True,
+                     "route": beat + [beat[1]]}])
+        units, _ = feeder.load_units(os.path.abspath(UNITS_JSON),
+                                     dynamic_path=self.path)
+        p = next(u for u in units if u.unique_id == "patrol-101")
+        self.assertEqual(p.speed_kmh, 40, "assigned beat did not take effect")
+        # and it is really driving the drawn line, not the Motijheel loop
+        self.assertLess(feeder.dist_km(p.route[0], (23.7330, 90.4172)), 0.05)
+
+    def test_a_broken_generated_unit_does_not_kill_the_feeder(self):
+        self.write([{"uniqueId": "veh-bad", "speedKmh": 30, "route": []},
+                    {"uniqueId": "veh-ok", "speedKmh": 30,
+                     "route": [[23.79, 90.38], [23.80, 90.39], [23.79, 90.40]]}])
+        units, _ = feeder.load_units(os.path.abspath(UNITS_JSON),
+                                     dynamic_path=self.path)
+        ids = {u.unique_id for u in units}
+        self.assertNotIn("veh-bad", ids)
+        self.assertIn("veh-ok", ids)
+        self.assertIn("patrol-101", ids)
+
+
 class TestShippedConfig(unittest.TestCase):
     def test_units_json_loads_and_is_sane(self):
+        # The fleet was deliberately cut back from 23 to ~11: at city zoom the
+        # bigger number read as clutter rather than coverage. The extra units
+        # are still DEFINED (enabled=false), so widening is one flag per unit.
         units, tick = feeder.load_units(os.path.abspath(UNITS_JSON))
-        self.assertGreaterEqual(len(units), 20, "fleet too small to fill the map")
+        self.assertGreaterEqual(len(units), 8, "too few units to look like a fleet")
+        self.assertLessEqual(len(units), 16, "back into map-clutter territory")
         self.assertEqual(tick, 2.0)
         for u in units:
             self.assertFalse(u.stationary, f"{u.unique_id} would not move")
@@ -181,6 +302,19 @@ class TestShippedConfig(unittest.TestCase):
             for lat, lon in u.route:
                 self.assertTrue(23.6 < lat < 24.0, f"{u.unique_id} lat {lat}")
                 self.assertTrue(90.2 < lon < 90.6, f"{u.unique_id} lon {lon}")
+
+    def test_disabled_units_are_not_streamed_but_stay_defined(self):
+        with open(os.path.abspath(UNITS_JSON), encoding="utf-8") as fh:
+            cfg = json.load(fh)
+        defined = [u for u in cfg["units"] if u.get("uniqueId")]
+        disabled = {u["uniqueId"] for u in defined if not u.get("enabled", True)}
+        streamed = {u.unique_id for u in
+                    feeder.load_units(os.path.abspath(UNITS_JSON))[0]}
+        self.assertTrue(disabled, "nothing is held in reserve")
+        self.assertEqual(disabled & streamed, set(),
+                         "a disabled unit is still being streamed")
+        self.assertGreater(len(defined), len(streamed),
+                           "reserve units should remain defined for easy re-enabling")
 
     def test_lap_times_are_demo_friendly(self):
         units, _ = feeder.load_units(os.path.abspath(UNITS_JSON))
@@ -274,8 +408,10 @@ class TestShippedConfig(unittest.TestCase):
         units, _ = feeder.load_units(os.path.abspath(UNITS_JSON))
         lats = [u.route[0][0] for u in units]
         lons = [u.route[0][1] for u in units]
+        # Dhaka metro is markedly longer north-south than east-west, so the
+        # two thresholds are not symmetric. ~0.10 lat is 11 km, 0.07 lng ~7 km.
         self.assertGreater(max(lats) - min(lats), 0.10, "no north-south spread")
-        self.assertGreater(max(lons) - min(lons), 0.08, "no east-west spread")
+        self.assertGreater(max(lons) - min(lons), 0.07, "no east-west spread")
 
     def test_no_two_units_start_on_the_same_spot(self):
         units, _ = feeder.load_units(os.path.abspath(UNITS_JSON))

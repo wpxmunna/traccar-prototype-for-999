@@ -1,0 +1,30 @@
+[Unit]
+Description=999 resource API (Add-resource backend for the tracker frontend)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+EnvironmentFile=-/etc/orchestrix/traccar.env
+ExecStart=/usr/bin/python3 /opt/999-demo/api/resource_api.py
+WorkingDirectory=/opt/999-demo
+Restart=always
+RestartSec=3
+
+# Reads the Traccar admin password file, so it runs as root but is otherwise
+# confined. It writes nothing to disk.
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictAddressFamilies=AF_INET AF_INET6
+MemoryMax=192M
+
+# ProtectSystem=strict mounts the WHOLE filesystem read-only, root included.
+# This service writes exactly one thing - the generated patrol routes that the
+# feeder hot-reloads - so punch a hole for that directory and nothing else.
+# Without this the API silently degrades: resources are created but never move.
+ReadWritePaths=/opt/mobility-feeder
+
+[Install]
+WantedBy=multi-user.target

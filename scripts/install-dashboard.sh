@@ -17,8 +17,10 @@ cd "$REPO"
 BIND_ADDR="${BIND_ADDR:-10.10.185.1}"
 DASHBOARD_PORT="${DASHBOARD_PORT:-7095}"
 
+systemctl stop dashboard-999 2>/dev/null || true
 if ss -lnt | grep -q ":${DASHBOARD_PORT} "; then
-  echo "!! port ${DASHBOARD_PORT} is already in use - set DASHBOARD_PORT in .env" >&2
+  echo "!! port ${DASHBOARD_PORT} is held by something else - set DASHBOARD_PORT in .env" >&2
+  ss -lntp | grep ":${DASHBOARD_PORT} " >&2 || true
   exit 1
 fi
 

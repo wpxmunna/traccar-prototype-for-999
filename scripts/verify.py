@@ -87,13 +87,21 @@ def main(argv=None):
         print(f"{BAD} 2/4 cannot list devices: {e}")
         return 1
     by_uid = {d["uniqueId"]: d for d in devices}
-    missing = sorted(set(wanted) - set(by_uid))
+    # Only ENABLED units must exist. A unit switched off in units.json is meant
+    # to be absent - that is how the fleet is trimmed when the map gets noisy.
+    missing = sorted(set(enabled) - set(by_uid))
+    lingering = sorted((set(wanted) - set(enabled)) & set(by_uid))
     if missing:
         print(f"{BAD} 2/4 missing devices: {', '.join(missing)} "
               f"- run scripts/seed_resources.py")
         failures.append("devices")
     else:
-        print(f"{OK} 2/4 all {len(wanted)} units exist as devices")
+        print(f"{OK} 2/4 all {len(enabled)} enabled units exist as devices"
+              + (f" ({len(wanted) - len(enabled)} held in reserve)"
+                 if len(wanted) > len(enabled) else ""))
+    if lingering:
+        print(f"{INFO}     {len(lingering)} disabled unit(s) still in Traccar: "
+              f"{', '.join(lingering)} - run seed_resources.py --prune to clear")
 
     # 3 -------------------------------------------------------------------
     offline = [uid for uid in live

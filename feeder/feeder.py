@@ -32,6 +32,10 @@ import urllib.request
 
 EARTH_RADIUS_KM = 6371.0
 
+# How often to stat the unit files for changes. Low enough that a resource
+# added through the portal starts moving while the user is still looking at it.
+RELOAD_EVERY = 5.0
+
 # Search order for units.json: --units, $FEEDER_UNITS, next to this file
 # (repo layout), then the installed location on it_vm.
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -61,14 +65,15 @@ def bearing_deg(a, b):
     return (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
 
 
-def normalize_route(points):
-    """Clean a raw route into a closed ring of at least one point.
+def normalize_route(points, close=True):
+    """Clean a raw route into a ring (or an open line) of at least one point.
 
     - drops consecutive duplicates (they would be zero-length segments)
     - closes the loop if the author did not repeat the first point at the end
 
-    Closing here is what lets the unit wrap from the last waypoint back to the
-    first without a teleport, no matter how the route was written in the JSON.
+    Closing is what lets a patrolling unit wrap from the last waypoint back to
+    the first without a teleport. A DISPATCHED unit is different: it drives an
+    open line to a scene and stops there, so close=False leaves the line open.
     """
     pts = []
     for p in points:
@@ -79,7 +84,7 @@ def normalize_route(points):
             pts.append(pt)
     if not pts:
         raise ValueError("route has no waypoints")
-    if len(pts) > 1 and pts[0] != pts[-1]:
+    if close and len(pts) > 1 and pts[0] != pts[-1]:
         pts.append(pts[0])       # close the ring
     while len(pts) > 2 and pts[-1] == pts[-2]:
         pts.pop()
@@ -104,7 +109,12 @@ class Unit:
         # receive time and ignores a backdated `timestamp`, so the age shown is
         # simply the time since the demo was seeded.
         self.signal = str(spec.get("signal", "live")).lower()
-        self.route = normalize_route(spec["route"])
+        # A dispatched unit drives its line ONCE and holds at the far end -
+        # on scene, engine idle, still reporting. It resumes only when the
+        # assignment is cleared and this spec is replaced.
+        self.stop_at_end = bool(spec.get("stopAtEnd", False))
+        self.arrived = False
+        self.route = normalize_route(spec["route"], close=not self.stop_at_end)
 
         # Pre-compute the segments once: (from, to, length_km).
         self.segments = [
@@ -122,15 +132,26 @@ class Unit:
 
     def advance(self, dt):
         """Move the unit forward dt seconds along its route."""
-        if self.stationary:
+        if self.stationary or self.arrived:
             return
         self.done_km += self.speed_kmh / 3600.0 * dt
         # Cross as many segment boundaries as the step covers. The modulo is
         # over the SEGMENT count, and self.segments is built from the closed
         # ring, so index wrap-around is always in range.
         while self.done_km >= self.segments[self.seg][2]:
+            last = self.seg == len(self.segments) - 1
+            if self.stop_at_end and last:
+                # End of the line: park exactly on the final waypoint.
+                self.done_km = self.segments[self.seg][2]
+                self.arrived = True
+                return
             self.done_km -= self.segments[self.seg][2]
             self.seg = (self.seg + 1) % len(self.segments)
+
+    @property
+    def current_speed(self):
+        """What to report. A unit holding on scene is doing 0, not its cruise."""
+        return 0.0 if (self.arrived or self.stationary) else self.speed_kmh
 
     def position(self):
         """Current (lat, lon, bearing) with jitter applied."""
@@ -143,7 +164,9 @@ class Unit:
             lat = a[0] + (b[0] - a[0]) * f
             lon = a[1] + (b[1] - a[1]) * f
             bearing = bearing_deg(a, b)
-        if self.jitter:
+        # No jitter once parked: a unit holding on scene should read as a rock
+        # solid dot, not one that keeps twitching as if it were still driving.
+        if self.jitter and not self.arrived:
             lat += random.uniform(-self.jitter, self.jitter)
             lon += random.uniform(-self.jitter, self.jitter)
         return lat, lon, bearing
@@ -191,7 +214,7 @@ class Sender:
             "id": unit.unique_id,
             "lat": f"{lat:.6f}",
             "lon": f"{lon:.6f}",
-            "speed": f"{unit.speed_kmh / 1.852:.1f}",   # OsmAnd wants knots
+            "speed": f"{unit.current_speed / 1.852:.1f}",   # OsmAnd wants knots
             "bearing": f"{bearing:.0f}",
             "timestamp": int(now if now is not None else time.time()),
             "accuracy": 5,
@@ -223,6 +246,30 @@ class Sender:
 # --------------------------------------------------------------------------
 # config
 # --------------------------------------------------------------------------
+def dynamic_units_path(explicit=None):
+    """Where resources added through the API get their generated routes.
+
+    The API owns this file; the feeder only ever reads it. Keeping it separate
+    from units.json means the curated demo fleet stays hand-editable and under
+    version control, and a machine-written file can never mangle it.
+    """
+    p = explicit or os.environ.get("FEEDER_DYNAMIC")
+    if p:
+        return os.path.abspath(p)
+    return "/opt/mobility-feeder/dynamic-units.json"
+
+
+def load_dynamic(path):
+    """Read the API-written units. Never fatal: a half-written or missing file
+    just means no extra units this tick."""
+    try:
+        with open(path, "r", encoding="utf-8") as fh:
+            cfg = json.load(fh)
+    except (OSError, ValueError):
+        return []
+    return [u for u in cfg.get("units", []) if u.get("uniqueId")]
+
+
 def find_units_file(explicit=None):
     candidates = []
     if explicit:
@@ -238,15 +285,29 @@ def find_units_file(explicit=None):
                      + "\n  ".join(os.path.abspath(c) for c in candidates))
 
 
-def load_units(path, only=None):
+def load_units(path, only=None, dynamic_path=None, strict=True):
     with open(path, "r", encoding="utf-8") as fh:
         cfg = json.load(fh)
     defaults = cfg.get("defaults", {})
     jitter = float(defaults.get("jitterDeg", 1e-4))
     tick = float(defaults.get("tickSeconds", 2.0))
 
+    specs = list(cfg.get("units", []))
+    by_id = {str(s["uniqueId"]): i for i, s in enumerate(specs) if s.get("uniqueId")}
+    if dynamic_path:
+        for s in load_dynamic(dynamic_path):
+            uid = str(s["uniqueId"])
+            if uid not in by_id:
+                specs.append(s)
+            elif s.get("override"):
+                # An assigned patrol beat: the operator drew this line for this
+                # unit on purpose, so it replaces the curated route until the
+                # assignment is cleared. A merely GENERATED loop never does -
+                # that would let an accident clobber a hand-tuned route.
+                specs[by_id[uid]] = s
+
     units, seen = [], set()
-    for spec in cfg.get("units", []):
+    for spec in specs:
         uid = str(spec["uniqueId"])
         if uid in seen:
             raise SystemExit(f"duplicate uniqueId in {path}: {uid}")
@@ -255,12 +316,16 @@ def load_units(path, only=None):
             continue
         if only and uid not in only:
             continue
-        units.append(Unit(spec, jitter_deg=jitter))
+        try:
+            units.append(Unit(spec, jitter_deg=jitter))
+        except (KeyError, ValueError) as e:
+            # A bad generated route must not take the whole feeder down.
+            print(f"[warn] skipping {uid}: {e}", flush=True)
     if only:
         missing = sorted(set(only) - {u.unique_id for u in units})
         if missing:
             raise SystemExit(f"--only: no enabled unit named {', '.join(missing)}")
-    if not units:
+    if not units and strict:
         raise SystemExit(f"no enabled units in {path}")
     return units, tick
 
@@ -269,6 +334,8 @@ def load_units(path, only=None):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Stream fake patrol movement into Traccar.")
     ap.add_argument("--units", help="path to units.json")
+    ap.add_argument("--dynamic", help="path to the API-written dynamic-units.json "
+                                      "(default $FEEDER_DYNAMIC)")
     ap.add_argument("--ingest", default=os.environ.get("TRACCAR_INGEST", "http://127.0.0.1:7094"),
                     help="Traccar OsmAnd ingest base URL")
     ap.add_argument("--tick", type=float, default=None, help="seconds between updates")
@@ -281,7 +348,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     path = find_units_file(args.units)
-    units, tick = load_units(path, only=set(args.only) or None)
+    dyn_path = dynamic_units_path(args.dynamic)
+    units, tick = load_units(path, only=set(args.only) or None, dynamic_path=dyn_path)
     if args.tick is not None:
         tick = args.tick
     if os.environ.get("FEEDER_TICK") and args.tick is None:
@@ -328,9 +396,61 @@ def main(argv=None):
           flush=True)
     units = live
 
+    def mtimes():
+        out = []
+        for p in (path, dyn_path):
+            try:
+                out.append(os.path.getmtime(p))
+            except OSError:
+                out.append(None)
+        return tuple(out)
+
+    stamp = mtimes()
+    next_check = time.time() + RELOAD_EVERY
+
     last = None
     while running["go"]:
         t0 = time.time()
+
+        # Pick up resources added or removed through the API without a restart.
+        # Cheap: two stat() calls every few seconds, and we only re-read when
+        # something actually changed.
+        if t0 >= next_check:
+            next_check = t0 + RELOAD_EVERY
+            now_stamp = mtimes()
+            if now_stamp != stamp:
+                stamp = now_stamp
+                try:
+                    fresh, _tick = load_units(path, only=set(args.only) or None,
+                                              dynamic_path=dyn_path, strict=False)
+                except SystemExit as e:
+                    print(f"[warn] reload failed, keeping current fleet: {e}", flush=True)
+                    fresh = None
+                if fresh is not None:
+                    # Carry each surviving unit's position along its route, so a
+                    # reload never teleports anything already on the road.
+                    progress = {u.unique_id: (u.seg, u.done_km, u.arrived,
+                                              u.stop_at_end, len(u.segments))
+                                for u in units}
+                    new_live = [u for u in fresh if not u.is_lost]
+                    for u in new_live:
+                        p = progress.get(u.unique_id)
+                        # Only carry progress across when the route is the same
+                        # shape. A new assignment means a new line - start it
+                        # from the beginning rather than mid-way.
+                        if p and p[3] == u.stop_at_end and p[4] == len(u.segments):
+                            u.seg, u.done_km, u.arrived = p[0], p[1], p[2]
+                    added = [u.unique_id for u in new_live if u.unique_id not in progress]
+                    gone = [k for k in progress if k not in {u.unique_id for u in new_live}]
+                    if added or gone:
+                        bits = []
+                        if added:
+                            bits.append("+" + ", +".join(added))
+                        if gone:
+                            bits.append("-" + ", -".join(gone))
+                        print(f"[info] fleet reloaded: {' '.join(bits)} "
+                              f"({len(new_live)} streaming)", flush=True)
+                    units = new_live
         if last is None:
             dt = tick                # first tick: assume a nominal step
         else:

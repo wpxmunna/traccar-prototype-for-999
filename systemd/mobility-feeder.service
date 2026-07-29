@@ -12,7 +12,10 @@ WorkingDirectory=/opt/mobility-feeder
 Restart=always
 RestartSec=3
 
-# It only makes outbound HTTP calls - give it nothing else.
+# It makes outbound HTTP calls and reads two JSON files - nothing else.
+# ProtectSystem=strict makes the whole filesystem read-only, which is fine:
+# resource_api.py (running as root) owns dynamic-units.json, the feeder only
+# reads it.
 DynamicUser=yes
 NoNewPrivileges=yes
 PrivateTmp=yes
